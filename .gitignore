@@ -48,3 +48,6 @@ docs/evidence/ai-eval/examples.png
 # User-supplied non-OCTA test photos: local only.
 test-upload-images/not-octa/*
 !test-upload-images/not-octa/README.md
+
+# Design mockups with made-up numbers: keep local, this repository is public.
+ต้นแบบ ui/
