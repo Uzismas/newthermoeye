@@ -77,10 +77,11 @@ class RuntimeReadinessTests(unittest.TestCase):
         self.paths.stop()
         try:
             model = octa_pipeline.inspect_model_readiness()
+            card = json.loads((octa_pipeline.ONNX_MODEL_PATHS[0].parent / "model_card.json").read_text(encoding="utf-8"))
         finally:
             self.paths.start()
         self.assertEqual(model["status"], "ready")
-        self.assertEqual(model["model_hash"], "195ff40370049e3be850b88ed8bed68f05abd006565afd1fbe01de6982777c87")
+        self.assertEqual(model["model_hash"], card["artifact_sha256"])
         self.assertEqual(model["model_version"], f"octa-vessel-unet-sha256:{model['model_hash']}")
 
 

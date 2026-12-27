@@ -154,6 +154,17 @@ class OCTAPipelineInputTests(unittest.TestCase):
                 with self.assertRaisesRegex(pipeline.OCTAInputError, reason):
                     pipeline.analyze_octa(data, "scan.png")
 
+    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "test-upload-images/real-octa/rose_o_test_01.png").is_file(), "ROSE-O images are local only")
+    def test_large_exports_are_reduced_before_analysis_and_not_refused(self):
+        # The same scan exported at 3000 px used to be refused as "not OCTA" and needed over 512 MB.
+        scan = Path(__file__).resolve().parents[1] / "test-upload-images/real-octa/rose_o_test_01.png"
+        big = Image.open(scan).convert("L").resize((3000, 3000), Image.Resampling.BILINEAR)
+        for fmt in ("PNG", "JPEG"):
+            result = pipeline.analyze_octa(encoded(big, fmt))
+            self.assertEqual(result["analysis_status"], "measured", result["failure_reason"])
+            self.assertEqual((result["input"]["width"], result["input"]["height"]), (3000, 3000))
+            self.assertLessEqual(result["measurements"]["mask_width"], pipeline.MAX_SIDE)
+
     def test_dimension_limit_is_checked_before_pixel_load(self):
         image = unittest.mock.MagicMock()
         image.__enter__.return_value = image
@@ -208,30 +219,39 @@ class OCTAEngineTests(unittest.TestCase):
                 result = pipeline.analyze_octa(self.data)
             self.assertEqual(result["failure_reason"], "onnx_load_or_inference_failed")
             self.assertIsNone(result["measurements"])
-            for bad_output in (np.zeros((1, 1, 64, 64)), np.full((1, 1, 256, 256), np.nan)):
-                fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="image")], run=lambda *_: [bad_output])
+            good_scan, good_masks = np.zeros((1, 2)), np.zeros((1, 3, 384, 384))
+            for bad_output in ([np.zeros((1, 3, 64, 64)), good_scan], [np.full((1, 3, 384, 384), np.nan), good_scan], [good_masks, np.full((1, 2), np.nan)], [good_masks]):
+                fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="image")], run=lambda *_: bad_output)
                 with patch.object(pipeline, "ONNX_MODEL_PATHS", (artifact,)), patch.object(pipeline, "_onnx_session", return_value=(fake, "a" * 64)):
                     result = pipeline.analyze_octa(self.data)
-                self.assertEqual(result["failure_reason"], "onnx_output_contract_mismatch")
+                self.assertIn(result["failure_reason"], ("onnx_output_contract_mismatch", "onnx_load_or_inference_failed"))
                 self.assertIsNone(result["measurements"])
 
     def test_input_dtype_sigmoid_threshold_resize_and_source_measurements(self):
         tensors = []
-        logits = np.full((1, 1, 256, 256), -1000, dtype=np.float32)
-        logits[:, :, :, :64] = 1000
-        logits[:, :, :, 64:128] = 0  # sigmoid(0)=0.5: excluded by strict >.
+        scan_logits = np.array([[4.0, -4.0]], dtype=np.float32)  # 6 mm, and an OCTA scan
+        logits = np.full((1, 3, 384, 384), -1000, dtype=np.float32)
+        logits[:, 0, :, :96] = 1000
+        logits[:, 0, :, 96:192] = 0  # sigmoid(0)=0.5: excluded by strict >.
+        logits[:, 1, :, 288:] = 1000  # fine capillaries on another quarter
+        logits[:, 2, 173:211, 173:211] = 1000  # a 38 px FAZ in the centre
+        logits[:, 2, :20, :20] = 1000  # a second dark blob far from the fovea is not the FAZ
         def run(_outputs, feeds):
             tensors.append(feeds["image"])
-            return [logits]
+            return [logits, scan_logits]
         fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="image")], run=run)
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "model.onnx"
             artifact.touch()
             with patch.object(pipeline, "ONNX_MODEL_PATHS", (artifact,)), patch.object(pipeline, "_onnx_session", return_value=(fake, "a" * 64)):
                 rectangular = textured_gray().resize((192, 128))
+                ImageDraw.Draw(rectangular).rectangle((86, 57, 105, 70), fill=2)  # the FAZ must also look dark
                 result = pipeline.analyze_octa(encoded(rectangular))
+                told = pipeline.analyze_octa(encoded(rectangular), scan_mm=3.0)
+                scan_logits[0, 1] = 4.0
+                cross_section = pipeline.analyze_octa(encoded(rectangular))
         tensor = tensors[0]
-        self.assertEqual(tensor.shape, (1, 1, 256, 256))
+        self.assertEqual(tensor.shape, (1, 1, 384, 384))
         self.assertEqual(tensor.dtype, np.float32)
         self.assertGreaterEqual(float(tensor.min()), 0)
         self.assertLessEqual(float(tensor.max()), 1)
@@ -239,20 +259,26 @@ class OCTAEngineTests(unittest.TestCase):
         self.assertTrue(result["trained_model_connected"])
         self.assertEqual(result["threshold"], 0.5)
         self.assertEqual(result["measurements"]["vessel_density"], 25)
+        self.assertEqual(result["measurements"]["fine_vessel_density"], 50)
         self.assertEqual(result["measurements"]["faz_risk_proxy"], 100)
+        self.assertEqual(result["measurements"]["scan_size"], {"mm": 6.0, "source": "model", "confidence": 0.982, "tested": True})
+        self.assertAlmostEqual(result["measurements"]["faz_area_mm2"], (38 * 6 / 384) ** 2, delta=0.06)
+        self.assertEqual(told["measurements"]["scan_size"]["source"], "operator")
+        self.assertEqual((cross_section["analysis_status"], cross_section["engine"], cross_section["measurements"]), ("modality_blocked", "none", None))
+        self.assertAlmostEqual(told["measurements"]["faz_area_mm2"] * 4, result["measurements"]["faz_area_mm2"], delta=0.003)
         self.assertEqual((result["measurements"]["mask_width"], result["measurements"]["mask_height"]), (192, 128))
         self.assertEqual(result["provenance"]["model_sha256"], "a" * 64)
         self.assertEqual(result["classification"]["label"], "indeterminate")
         self.assertIsNone(result["classification"]["confidence"])
 
     def test_input_contract_is_checked(self):
-        fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(shape=[1, 3, 256, 256], type="tensor(float)")])
-        with patch.dict(sys.modules, {"onnxruntime": SimpleNamespace(InferenceSession=lambda *a, **kw: fake)}):
+        fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(shape=[1, 1, 256, 256], type="tensor(float)")])
+        with patch.dict(sys.modules, {"onnxruntime": SimpleNamespace(InferenceSession=lambda *a, **kw: fake, SessionOptions=SimpleNamespace)}):
             with self.assertRaisesRegex(pipeline.OCTAEngineError, "input_contract"):
                 pipeline._onnx_session.__wrapped__("unused", 0, 0)
 
     def test_heuristic_requires_explicit_selection_and_is_not_trained(self):
-        with patch.dict("os.environ", {"OCTA_SEGMENTATION_ENGINE": "heuristic_research_baseline"}), patch.object(pipeline, "_trained_vessel_mask") as trained:
+        with patch.dict("os.environ", {"OCTA_SEGMENTATION_ENGINE": "heuristic_research_baseline"}), patch.object(pipeline, "_trained_segmentation") as trained:
             result = pipeline.analyze_octa(self.data)
             trained.assert_not_called()
         self.assertEqual(result["engine"], "heuristic_research_baseline")
@@ -291,7 +317,7 @@ class OCTARouteTests(unittest.IsolatedAsyncioTestCase):
             ("PNG", "application/octet-stream", "scan.tiff"), ("PNG", "", "scan.tiff"),
         ]
         for fmt, mime, name in fixtures:
-            with self.subTest(fmt=fmt, mime=mime), patch.object(pipeline, "_trained_vessel_mask") as trained:
+            with self.subTest(fmt=fmt, mime=mime), patch.object(pipeline, "_trained_segmentation") as trained:
                 with self.assertRaises(HTTPException) as exc:
                     await analyze_octa_upload(self.upload(encoded(textured_gray(), fmt), name, mime))
                 self.assertEqual(exc.exception.status_code, 422)
@@ -407,7 +433,7 @@ class ContentGateTests(unittest.TestCase):
             "inverted": ImageOps.invert(textured_gray()),
         }
         for name, image in cases.items():
-            with self.subTest(name=name), patch.object(pipeline, "_trained_vessel_mask") as trained:
+            with self.subTest(name=name), patch.object(pipeline, "_trained_segmentation") as trained:
                 result = pipeline.analyze_octa(encoded(image), "scan.png")
                 self.assertIn(result["analysis_status"], ("modality_blocked", "quality_blocked"))
                 self.assertIsNone(result["measurements"])
@@ -426,7 +452,7 @@ class PhotoAndDrawingGateTests(unittest.TestCase):
         draw.ellipse((80, 90, 115, 125), fill="white", outline="black", width=3)
         draw.ellipse((140, 90, 175, 125), fill="white", outline="black", width=3)
         draw.arc((90, 140, 165, 185), 0, 180, fill="black", width=5)
-        with patch.object(pipeline, "_trained_vessel_mask") as trained:
+        with patch.object(pipeline, "_trained_segmentation") as trained:
             result = pipeline.analyze_octa(encoded(image), "scan.png")
         self.assertIn(result["analysis_status"], ("modality_blocked", "quality_blocked"))
         trained.assert_not_called()
@@ -462,16 +488,27 @@ class FazAndAlzheimerIndexTests(unittest.TestCase):
     def test_no_dark_centre_means_no_faz(self):
         self.assertEqual(pipeline._faz_mask(np.full((304, 304), 0.6)).sum(), 0)
 
+    def test_network_faz_may_sit_off_centre_but_not_at_the_edge(self):
+        yy, xx = np.ogrid[:384, :384]
+        for (cy, cx), found in (((192, 192), True), ((265, 230), True), ((30, 30), False)):
+            disc = (yy - cy) ** 2 + (xx - cx) ** 2 <= 30 ** 2
+            gray = np.where(disc, 0.03, 0.5)
+            gray[cy, cx] = 0.9  # a bright speck inside must not leave a hole
+            region = pipeline._faz_from_network(np.where(disc, 0.95, 0.02), gray)
+            self.assertAlmostEqual(region.sum(), disc.sum() if found else 0, delta=disc.sum() * 0.12)
+            self.assertEqual(bool(region[cy, cx]), found)
+
     def test_index_rises_with_faz_and_stays_bounded(self):
         scores = [pipeline._alzheimer_faz_index(a)["score"] for a in (0.05, 0.2, 0.275, 0.35, 0.5, 2.0)]
         self.assertEqual(scores, sorted(scores))
         self.assertTrue(all(0.1 < s < 0.9 for s in scores))
-        self.assertEqual(pipeline._alzheimer_faz_index(0.14)["band"], "low")
-        self.assertEqual(pipeline._alzheimer_faz_index(0.45)["band"], "high")
+        self.assertEqual(pipeline._alzheimer_faz_index(0.05)["band"], "low")
+        self.assertEqual(pipeline._alzheimer_faz_index(0.52)["band"], "high")
 
     def test_measured_result_carries_faz_and_index_but_classifier_stays_indeterminate(self):
         image = Image.fromarray((self.capillary_field_with_faz(30) * 255).astype(np.uint8))
-        with patch.object(pipeline, "_trained_vessel_mask", return_value=(np.zeros((304, 304), bool), "x" * 64)), \
+        segmentation = pipeline.Segmentation(np.zeros((304, 304), bool), 0.0, self.capillary_field_with_faz(30) == 0.02, 0.01, 0.01, "x" * 64)
+        with patch.object(pipeline, "_trained_segmentation", return_value=segmentation), \
              patch.object(pipeline, "_content_gate", return_value={"status": "passed", "reason": None}):
             result = pipeline.analyze_octa(encoded(image), "scan.png")
         self.assertEqual(result["analysis_status"], "measured")

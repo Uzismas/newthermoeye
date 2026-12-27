@@ -5,10 +5,12 @@ import { createCaseFromClinicalInput, metricsFromAnalysis } from "../clinical-an
 import { normalizeAnalysis } from "../analysis-contract";
 import { detectImageMime, mimeMatches, MAX_IMAGE_BYTES, NON_OCT_FILENAME } from "../image-input";
 import type { CaseRecord, VisionResult } from "../types";
+import { AiStatusPill, type AiStatus } from "./ai-status";
 import { AnalysisLoading } from "./analysis-loading";
 import { PanelHeader, SectionHeading } from "./shared";
 
 export function CasesView({
+  aiStatus,
   errorMessage,
   isQueueing = false,
   uploadLabel,
@@ -16,6 +18,7 @@ export function CasesView({
   onFileSelected,
   onBatchDone,
 }: {
+  aiStatus: AiStatus;
   errorMessage?: string;
   isQueueing?: boolean;
   uploadLabel: string;
@@ -58,7 +61,8 @@ export function CasesView({
 
       <div className="two-column">
         <section className="panel upload-panel" aria-labelledby="upload-title">
-          <PanelHeader eyebrow="New scan" title="Secure upload" badge="Local analysis" badgeTone="secure" />
+          <PanelHeader eyebrow="New scan" title="Secure upload" badge="Research" badgeTone="secure" />
+          <AiStatusPill status={aiStatus} />
 
           <label className="dropzone" htmlFor="scan-file">
             <input
@@ -75,7 +79,7 @@ export function CasesView({
             />
             <span className="drop-mark" aria-hidden="true" />
             <strong>{uploadLabel}</strong>
-            <small>JPEG, PNG, WebP, or TIFF OCTA/OCT image. DICOM must be exported to one of these image formats first.</small>
+            <small>En-face OCTA scan of the macula, any resolution up to 16 megapixels. OCT cross-sections (B-scans) and fundus photos are not supported. Export DICOM to one of these formats first.</small>
             <span className="upload-format-list" aria-label="Supported image formats">
               <span>JPG</span>
               <span>PNG</span>
@@ -114,6 +118,18 @@ export function CasesView({
                 <option>OCTA widefield</option>
               </select>
             </label>
+            <label>
+              <span>Scan size</span>
+              <select name="scanMm" aria-label="Scan size in millimetres" aria-describedby="scan-size-help" defaultValue="">
+                <option value="">Auto-detect (3 or 6 mm)</option>
+                <option value="3">3 × 3 mm</option>
+                <option value="4.5">4.5 × 4.5 mm (untested)</option>
+                <option value="6">6 × 6 mm</option>
+                <option value="8">8 × 8 mm (untested)</option>
+                <option value="12">12 × 12 mm (untested)</option>
+              </select>
+            </label>
+            <p id="scan-size-help" className="consent-note">FAZ area in mm² depends on this. Choose the size printed by the OCTA device if you know it.</p>
           </div>
 
           <div className="consent-box">
@@ -167,7 +183,7 @@ export function CasesView({
               analyzingRef.current = true;
               setIsAnalyzing(true);
               if (files.length > 1) {
-                void runBatch(files, { age: Number(getField("age")), sex: getField("sex") === "Male" ? "M" : "F", scanType: getField("scanType") || "OCTA macula" })
+                void runBatch(files, { age: Number(getField("age")), sex: getField("sex") === "Male" ? "M" : "F", scanType: getField("scanType") || "OCTA macula", scanMm: getField("scanMm") })
                   .finally(() => { analyzingRef.current = false; setIsAnalyzing(false); });
                 return;
               }
@@ -176,6 +192,7 @@ export function CasesView({
                 age: Number(getField("age")),
                 sex: getField("sex") === "Male" ? "M" : "F",
                 scanType: getField("scanType") || "OCTA macula",
+                scanMm: getField("scanMm"),
               }).then(({ caseRecord, sourceFile }) => onCreateDemoCase(caseRecord, sourceFile)).catch((error: unknown) => {
                 setLocalError(error instanceof Error ? error.message : "The file could not be accepted as an OCT/OCTA scan.");
               }).finally(() => { analyzingRef.current = false; setIsAnalyzing(false); });
@@ -192,7 +209,7 @@ export function CasesView({
             <CheckItem tone="hold" title="Metadata" text="Remove identifiers before upload; no automatic de-identification claim" />
             <CheckItem tone="hold" title="Purpose" text="Research measurements only" />
             <CheckItem tone="hold" title="Image quality" text="Evaluated by the local backend after decoding" />
-            <CheckItem tone="hold" title="Model release gate" text="Using mock/baseline model until validation package exists" />
+            <CheckItem tone="hold" title="Model release gate" text="Research model with measured scores in Model Performance; not clinically validated" />
           </div>
         </section>
       </div>
@@ -204,6 +221,7 @@ type DemoCaseInput = {
   age: number;
   caseCode: string;
   scanType: string;
+  scanMm: string; // empty: the model estimates it
   sex: "F" | "M";
 };
 
@@ -211,19 +229,20 @@ async function createBaselineDemoCase(file: File, input: DemoCaseInput): Promise
   if (!Number.isInteger(input.age) || input.age < 0 || input.age > 120) throw new Error("Age must be between 0 and 120.");
   // Spaces become hyphens when the case ID is built (clinical-analysis.ts), so accept them here.
   if (input.caseCode && !/^[A-Z0-9-]{4,64}$/i.test(input.caseCode.trim().replace(/\s+/g, "-"))) throw new Error("Case code must contain 4–64 letters, digits, spaces, or hyphens.");
-  const { metrics, analysisReceipt } = await analyzeImage(file);
+  const { metrics, analysisReceipt } = await analyzeImage(file, input.scanMm);
   // Decoder-generated preview also supports TIFF without a browser TIFF codec.
   const imageUrl = metrics.visionResult?.previewDataUrl ?? (file.type.includes("tif") ? undefined : URL.createObjectURL(file));
   return { caseRecord: { ...createCaseFromClinicalInput({ ...input, fileName: file.name, metrics, uploadedImageUrl: imageUrl }), analysisReceipt }, sourceFile: file };
 }
 
-async function analyzeImage(file: File) {
+async function analyzeImage(file: File, scanMm: string) {
   if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error("Choose a non-empty image up to 8 MB.");
   if (NON_OCT_FILENAME.test(file.name)) throw new Error("Explicit non-OCT photograph filename. Upload an OCT/OCTA scan.");
   const mime = detectImageMime(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
   if (!mime || !mimeMatches(file.type, mime)) throw new Error("Image signature must match JPEG, PNG, WebP, or TIFF.");
   const form = new FormData();
   form.append("image", file);
+  if (scanMm) form.append("scanMm", scanMm);
   const res = await fetch("/api/analyze", { method: "POST", body: form, cache: "no-store" });
   const body = await res.json().catch(() => null) as { error?: string; analysis?: VisionResult; analysisReceipt?: string } | null;
   if (!res.ok || !body?.analysis) throw new Error(body?.error ?? "Analysis failed. No fallback result was created.");

@@ -70,6 +70,15 @@ assert.deepEqual(normalizeAnalysis(withFaz), withFaz, "FAZ normalization must be
 assert.equal(normalizeLocalResult({ ...fazPayload, measurements: { ...fazPayload.measurements, faz_area_mm2: null } }).alzheimerFazIndex, null, "index without FAZ is dropped");
 assert.equal(normalizeLocalResult({ ...fazPayload, measurements: { ...fazPayload.measurements, alzheimer_faz_index: 7 } }).alzheimerFazIndex, null, "out-of-range index is dropped");
 assert.equal(normalizeLocalResult({ ...fazPayload, analysis_status: "quality_blocked", engine: "none" }).alzheimerFazIndex, undefined, "blocked results carry no index");
+// Scan size: kept with its source; nonsense is dropped.
+const withScan = (scan_size) => normalizeLocalResult({ ...fazPayload, measurements: { ...fazPayload.measurements, scan_size } });
+const sixMm = withScan({ mm: 6, source: "model", confidence: 0.97 });
+assert.deepEqual([sixMm.scanSizeMm, sixMm.scanSizeSource, sixMm.scanSizeConfidence], [6, "model", 0.97]);
+assert.deepEqual(normalizeAnalysis(sixMm), sixMm, "scan size survives re-normalization");
+assert.equal(withScan({ mm: 3, source: "operator", confidence: 0.9 }).scanSizeConfidence, null, "only the model has a confidence");
+assert.deepEqual([withScan({ mm: 600, source: "model" }).scanSizeMm, withScan({ mm: 600, source: "model" }).scanSizeSource], [null, null]);
+assert.equal(normalizeLocalResult({ ...payload, measurements: { ...payload.measurements, fine_vessel_density: 0.315 } }).fineVesselDensity, 31.5);
+assert.equal(normalizeLocalResult({ ...payload, measurements: { ...payload.measurements, fine_vessel_density: 1.31 } }).fineVesselDensity, null);
 // FAZ outline: digits-only SVG path, kept only next to a measured FAZ.
 const outline = "M350 250 L450 250 L650 450 L350 450 Z";
 const withOutline = (path, extra = {}) => normalizeLocalResult({ ...fazPayload, measurements: { ...fazPayload.measurements, faz_outline_path: path, ...extra } }).fazOutlinePath;
@@ -78,17 +87,21 @@ for (const bad of ["M1 1 Z", "M1 1 L2 2 Z\"/><script>", "<svg/>", 7, "M1 1 L2 2 
 assert.equal(withOutline(outline, { faz_area_mm2: null }), null, "outline without FAZ is dropped");
 assert.deepEqual(normalizeAnalysis(normalizeLocalResult({ ...fazPayload, measurements: { ...fazPayload.measurements, faz_outline_path: outline } })).fazOutlinePath, outline, "outline survives re-normalization");
 // Alzheimer risk estimate: age baseline x FAZ likelihood ratio.
-const neutral = estimateAlzheimerRisk(70, 0.27);
-assert.ok(Math.abs(neutral.likelihoodRatio - 1) < 1e-9 && Math.abs(neutral.risk - 0.05) < 1e-9, "z = SMD/2 gives LR 1, risk = age baseline");
+const neutral = estimateAlzheimerRisk(70, 0.165);
+assert.ok(Math.abs(neutral.likelihoodRatio - 1) < 1e-9 && Math.abs(neutral.risk - 0.052) < 1e-9, "z = SMD/2 gives LR 1, risk = age baseline");
 assert.equal(estimateAlzheimerRisk(59, 1), null, "under 60 has no published baseline");
 assert.equal(estimateAlzheimerRisk(64, 1).ageGroup, "60–64");
-assert.equal(estimateAlzheimerRisk(64, 1).baseline, 0.0023);
+assert.equal(estimateAlzheimerRisk(64, 1).baseline, 0.0021);
 assert.equal(estimateAlzheimerRisk(65, 1).ageGroup, "65–74", "65 starts the next group");
 assert.equal(estimateAlzheimerRisk(70, null), null, "no FAZ, no estimate");
-assert.equal(estimateAlzheimerRisk(90, 1).baseline, 0.333);
-assert.equal(estimateAlzheimerRisk(80, 1).baseline, 0.131);
+assert.equal(estimateAlzheimerRisk(90, 1).baseline, 0.358);
+assert.equal(estimateAlzheimerRisk(80, 1).baseline, 0.138);
 assert.ok(estimateAlzheimerRisk(70, 2).risk > estimateAlzheimerRisk(70, 0).risk, "bigger FAZ, higher risk");
 assert.ok(estimateAlzheimerRisk(80, 0).risk > estimateAlzheimerRisk(70, 0).risk, "older, higher risk");
 assert.equal(estimateAlzheimerRisk(70, 99).risk, estimateAlzheimerRisk(70, 3).risk, "z is clipped to +/-3");
-assert.ok(Math.abs(estimateAlzheimerRisk(68, 1.47).risk - 0.0915) < 0.001, "test_08 example");
+const large = estimateAlzheimerRisk(68, 1.47);
+assert.ok(Math.abs(large.risk - 0.0778) < 0.001, "worked example");
+assert.ok(large.range[0] === 0.052 && large.range[1] > large.risk, "range starts at the age baseline because the pooled FAZ effect is not significant");
+const small = estimateAlzheimerRisk(68, -2);
+assert.ok(small.range[1] === 0.052 && small.range[0] < small.risk);
 console.log("Analysis contract regression passed: units, nulls, provenance, gates, legacy migration, medical safety, signatures.");

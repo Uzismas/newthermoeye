@@ -4,6 +4,7 @@ import { noStoreHeaders, requireConsoleSession } from "@/features/clinical-conso
 import { normalizeAnalysis, normalizeLocalResult, unavailableAnalysis } from "@/features/clinical-console/analysis-contract";
 import { detectImageMime, mimeMatches, MAX_IMAGE_BYTES, NON_OCT_FILENAME } from "@/features/clinical-console/image-input";
 import type { VisionResult } from "@/features/clinical-console/types";
+import { fetchAiBackend } from "@/features/clinical-console/server/ai-backend";
 import { signAnalysis } from "@/features/clinical-console/server/analysis-receipt";
 import { rememberTransientAsset } from "@/features/clinical-console/server/persistence";
 
@@ -51,14 +52,15 @@ export async function POST(req: NextRequest) {
     fileHash = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
     if (NON_OCT_FILENAME.test(file.name)) return error("Explicit filename signal indicates a non-OCT photograph; OCT/OCTA retinal scan required.", 422);
 
-    const endpoint = (process.env.THERMOEYE_LOCAL_INFERENCE_URL?.trim() || "http://127.0.0.1:8000").replace(/\/$/, "");
     let analysis = unavailableAnalysis("AI service could not be reached, so no measurement was made. Connect the AI backend or run the local demo.");
     let localValidated = false;
     try {
       const upload = new FormData();
       upload.append("image", new Blob([bytes], { type: mime }), file.name);
+      const scanMm = Number(form.get("scanMm"));
+      if (scanMm >= 2 && scanMm <= 15) upload.append("scan_mm", String(scanMm)); // absent: the model estimates it
       const serviceKey = process.env.THERMOEYE_BACKEND_KEY?.trim();
-      const response = await fetch(`${endpoint}/octa/analyze`, { method: "POST", body: upload, cache: "no-store", headers: serviceKey ? { "X-Thermoeye-Key": serviceKey } : undefined, signal: AbortSignal.timeout(55000) });
+      const response = await fetchAiBackend("/octa/analyze", { method: "POST", body: upload, headers: serviceKey ? { "X-Thermoeye-Key": serviceKey } : undefined }, 55_000);
       if ([400, 413, 415, 422].includes(response.status)) return error("Local decoder rejected this image. Check format, dimensions, and image integrity.", response.status);
       if (response.ok) {
         const payload = await response.json();

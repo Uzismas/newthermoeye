@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { researchEvidence } from "../mock-data";
+import { FAZ_REFERENCE } from "../alzheimer-risk";
 import { SUMMARY_AGE, testScanSummary } from "../model-evaluation";
 import { ChartCard, HBars } from "./demo-charts";
 import { PanelHeader, SectionHeading } from "./shared";
@@ -24,11 +25,11 @@ export function InsightsView({ isExporting = false, onExport }: { isExporting?: 
         <ChartCard title={`Risk at age ${SUMMARY_AGE} (%)`} takeaway={`Orange = above the age ${t.ageGroup} average of ${pct(t.baseline)}. Larger FAZ, higher estimate.`}>
           <HBars max={10} unit="%" label="Estimated Alzheimer risk per test scan" rows={t.scans.map((s) => [`test_${s.id}`, Math.round(s.risk * 1000) / 10, s.risk > s.baseline * 1.1 ? "warn" : undefined] as const)} />
         </ChartCard>
-        <ChartCard title="FAZ area (mm²)" takeaway={`Mean ${t.meanFaz.toFixed(3)} mm²; published control average 0.275 mm².`}>
-          <HBars max={0.5} label="FAZ area per test scan" rows={t.scans.map((s) => [`test_${s.id}`, s.faz, s.faz > 0.375 ? "warn" : undefined] as const)} />
+        <ChartCard title="FAZ area (mm²)" takeaway={`Mean ${t.meanFaz.toFixed(3)} mm²; published healthy average ${FAZ_REFERENCE.mean} mm².`}>
+          <HBars max={0.5} label="FAZ area per test scan" rows={t.scans.map((s) => [`test_${s.id}`, s.faz, s.faz > FAZ_REFERENCE.mean + FAZ_REFERENCE.sd ? "warn" : undefined] as const)} />
         </ChartCard>
       </div>
-      <p className="panel-footnote">FAZ measured by the AI on each scan. Risk = age baseline (Alzheimer&apos;s Association 2024) × FAZ likelihood ratio (meta-analysis). The people in these scans have no recorded diagnosis, so these estimates have not been checked against real outcomes.</p>
+      <p className="panel-footnote">FAZ measured by the AI on each scan. Risk = age baseline (Alzheimer&apos;s Association 2026) × FAZ likelihood ratio (meta-analysis). The people in these scans have no recorded diagnosis, so these estimates have not been checked against real outcomes.</p>
     </section>
     <section className="panel research-evidence-panel">
       <PanelHeader eyebrow="External literature" title="Research evidence board" badge="Background only" badgeTone="warning" />
@@ -37,6 +38,8 @@ export function InsightsView({ isExporting = false, onExport }: { isExporting?: 
     </section>
   </section>;
 }
+
+const EVIDENCE_LEVEL = { 1: "Meta-analysis or official statistics", 2: "Peer-reviewed study or medical society", 3: "Background only" } as const;
 
 function EvidenceBoard() {
   const diseases = ["All", ...new Set(researchEvidence.map((item) => item.type))];
@@ -53,6 +56,7 @@ function EvidenceBoard() {
         {filtered.map((item) => (
           <article className="evidence-card" key={item.url}>
             <span>{item.type}</span>
+            <em className={`evidence-level level-${item.level}`}>{EVIDENCE_LEVEL[item.level]}</em>
             <h3>{item.title}</h3>
             <p>{item.summary}</p>
             <a href={item.url} target="_blank" rel="noreferrer">Open source ↗</a>
@@ -61,7 +65,7 @@ function EvidenceBoard() {
         ))}
       </div>
       <p className="evidence-rights-note">
-        ResearchGate figures are linked as external references. Image reuse rights must be confirmed before embedding into product assets.
+        Strongest evidence first. Only peer-reviewed sources set the numbers used in this app; magazines, clinic pages and news are background reading.
       </p>
     </>
   );

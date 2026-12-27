@@ -5,9 +5,10 @@ import json
 import logging
 import os
 import re
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from starlette.concurrency import run_in_threadpool
 
 from app.octa_pipeline import MAX_BYTES, OCTAInputError, analyze_octa
@@ -29,7 +30,7 @@ logger = logging.getLogger("thermoeye.octa")
 
 
 @router.post("/analyze")
-async def analyze_octa_upload(image: UploadFile = File(...)):
+async def analyze_octa_upload(image: UploadFile = File(...), scan_mm: Annotated[float | None, Form(ge=2, le=15)] = None):
     if not image.filename:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "A filename is required.")
     content_type = (image.content_type or "").split(";", 1)[0].strip().lower()
@@ -50,7 +51,7 @@ async def analyze_octa_upload(image: UploadFile = File(...)):
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image is larger than 8 MB.")
     request_id = str(uuid4())
     try:
-        result = await run_in_threadpool(analyze_octa, data, image.filename, mime_type=content_type or None, request_id=request_id, expected_format=expected_format)
+        result = await run_in_threadpool(analyze_octa, data, image.filename, scan_mm=scan_mm, mime_type=content_type or None, request_id=request_id, expected_format=expected_format)
     except OCTAInputError as exc:
         logger.info(json.dumps({"event": "octa_input_rejected", "request_id": request_id, "failure_reason": str(exc)}))
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc

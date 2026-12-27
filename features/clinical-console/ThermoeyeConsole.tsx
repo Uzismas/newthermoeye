@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useAiStatus } from "./components/ai-status";
 import { AnalysisView } from "./components/analysis-view";
 import { CasesView } from "./components/cases-view";
 import { Sidebar, Topbar } from "./components/console-layout";
@@ -71,11 +72,12 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
   const demo = useSyncExternalStore(subscribeDemo, () => localStorage.getItem(DEMO_KEY) !== "off", () => true);
   const toggleDemo = () => { localStorage.setItem(DEMO_KEY, demo ? "off" : "on"); window.dispatchEvent(new Event(DEMO_KEY)); };
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(initialAuditEvents);
-  const [uploadLabel, setUploadLabel] = useState("Drop OCTA/OCT file or choose file");
+  const [uploadLabel, setUploadLabel] = useState("Drop OCTA scan or choose file");
   const [reviewState, setReviewState] = useState<Record<string, ReviewRecord>>({});
   const [loginError, setLoginError] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
+  const aiStatus = useAiStatus(sessionUser !== null);
   const [isLoginLoading, setIsLoginLoading] = useState(false);
   const [isQueueing, setIsQueueing] = useState(false);
   const queueInFlight = useRef(false);
@@ -385,6 +387,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
   return (
     <div className="app-shell">
       <Sidebar
+        aiStatus={aiStatus}
         activeView={activeView}
         activeSubview={activeView === "performance" ? performanceSubview : activeView === "governance" ? governanceSubview : undefined}
         onSubviewClick={(sub) => {
@@ -449,7 +452,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
         {activeView === "demo" ? <DemoView /> : null}
 
         {activeView === "cases" ? (
-          <CasesView
+          <CasesView aiStatus={aiStatus}
             errorMessage={actionError}
             isQueueing={isQueueing}
             uploadLabel={uploadLabel}

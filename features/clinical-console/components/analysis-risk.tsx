@@ -1,7 +1,7 @@
 import { PanelHeader } from "./shared";
 
 import { ClipboardList, Info } from "lucide-react";
-import { estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
+import { FAZ_REFERENCE, estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
 
 const band = (s: number) => (s < 0.35 ? "low" : s < 0.65 ? "moderate" : "high");
 const bandColor = { low: "#0d9488", moderate: "#f59e0b", high: "#ea580c" } as const;
@@ -62,7 +62,7 @@ export function RiskAssessmentCard({ score, confidence, signals, mode = "simulat
       <p className="ra-finding">{finding}</p>
       <div className="ra-reco"><ClipboardList size={18} aria-hidden="true" /><div><h3>Recommendation</h3><p>{recommendation}</p></div></div>
       {lit ? (
-        <p className="ra-sim-note"><Info size={15} aria-hidden="true" />Computed from this scan&apos;s measured FAZ area against published averages: controls 0.275 ± 0.10 mm² (O&apos;Bryhim 2018), Alzheimer shift 0.54 SD (Frontiers in Aging Neuroscience 2022 meta-analysis). 0.50 means no evidence either way. Not a validated classifier; accuracy has not been measured.</p>
+        <p className="ra-sim-note"><Info size={15} aria-hidden="true" />Computed from this scan&apos;s measured FAZ area against published averages: healthy eyes {FAZ_REFERENCE.label} (Samara et al., Retina 2015), Alzheimer shift 0.33 SD (meta-analysis of 36 studies, Mathew et al. 2025; p = 0.06, so not statistically significant). 0.50 means no evidence either way. Not a validated classifier; accuracy has not been measured.</p>
       ) : <>
         <div className="ra-conf">
           <div><span>Confidence</span><strong>{conf}%</strong></div>
@@ -81,7 +81,7 @@ function AgeComparison({ age, fazZ }: { age: number; fazZ: number }) {
   const mine = estimateAlzheimerRisk(age, fazZ)?.ageGroup;
   const groups = RISK_AGE_GROUPS.map((g) => ({
     ...g,
-    normal: estimateAlzheimerRisk(g.minAge, 0)!.risk, // FAZ = 0.275 mm² (z = 0)
+    normal: estimateAlzheimerRisk(g.minAge, 0)!.risk, // FAZ at the healthy average (z = 0)
     scan: estimateAlzheimerRisk(g.minAge, fazZ)!.risk,
   }));
   return (
@@ -109,7 +109,7 @@ function AgeComparison({ age, fazZ }: { age: number; fazZ: number }) {
           );
         })}
       </ul>
-      <p className="ad-age-note">Average person: everyone of that age. Normal FAZ: someone whose FAZ equals the published control average (0.275 mm²). Colour shows this scan against the average: orange higher, teal lower.</p>
+      <p className="ad-age-note">Average person: everyone of that age. Normal FAZ: someone whose FAZ equals the published healthy average ({FAZ_REFERENCE.mean} mm²). Colour shows this scan against the average: orange higher, teal lower.</p>
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
       </section>
     );
   }
-  const { baseline, ageGroup, likelihoodRatio, risk } = estimate;
+  const { baseline, ageGroup, likelihoodRatio, risk, range } = estimate;
   const level = risk < baseline * 0.9 ? "low" : risk > baseline * 1.1 ? "high" : "moderate";
   const scale = Math.max(risk, baseline) * 1.25;
   const relative = risk / baseline;
@@ -137,6 +137,7 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
         <div className="ad-risk-main">
           <strong className="ad-risk-value" style={{ color: bandColor[level] }}>{pct(risk)}</strong>
           <span>estimated risk of Alzheimer&apos;s disease</span>
+          <small>Published evidence allows {pct(range[0])} to {pct(range[1])}</small>
           <em className={`ra-level ra-${level}`}><i />{level === "moderate" ? `About the average for age ${ageGroup}` : level === "high" ? `${relative.toFixed(1)}× the average for age ${ageGroup}` : `${(1 / relative).toFixed(1)}× lower than the average for age ${ageGroup}`}</em>
         </div>
         <div className="ad-risk-bars" role="img" aria-label={`Average for age ${ageGroup} ${pct(baseline)}; this scan ${pct(risk)}`}>
@@ -150,7 +151,7 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
         </ol>
       </div>
       <AgeComparison age={age} fazZ={fazZ} />
-      <p className="ra-sim-note"><Info size={15} aria-hidden="true" />Age baseline: Alzheimer&apos;s Association 2024 (US prevalence 5.0% at 65–74, 13.1% at 75–84, 33.3% at 85+); 60–64 ≈ 0.23%, derived from young-onset dementia prevalence (Hendriks et al., JAMA Neurology 2021) × the Alzheimer share. FAZ effect: Alzheimer shift 0.54 SD against controls 0.275 ± 0.10 mm². Vessel density is not added because it has no published reference in this model&apos;s units and overlaps with FAZ. Not validated on patients with known diagnoses; not a diagnosis.</p>
+      <p className="ra-sim-note"><Info size={15} aria-hidden="true" />Age baseline: Alzheimer&apos;s Association 2026 (US prevalence 5.2% at 65–74, 13.8% at 75–84, 35.8% at 85+); 60–64 ≈ 0.21%, derived from young-onset dementia prevalence (Hendriks et al., JAMA Neurology 2021) × the Alzheimer share. FAZ effect: Alzheimer shift 0.33 SD (Mathew et al. 2025, 36 studies, p = 0.06) against healthy eyes {FAZ_REFERENCE.label} (Samara et al. 2015). The range runs from no FAZ effect to the 0.54 SD of a 2022 meta-analysis whose authors report publication bias. Vessel density is not added because it has no published reference in this model&apos;s units and overlaps with FAZ. Not validated on patients with known diagnoses; not a diagnosis.</p>
     </section>
   );
 }

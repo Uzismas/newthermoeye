@@ -4726,7 +4726,7 @@ h1, h2, h3 { text-wrap: balance; }
   .side-nav { overflow-y: auto; overscroll-behavior: contain; gap: 12px; }
   .side-nav .nav-item { min-height: 44px; }
   .nav-list { gap: 4px; }
-  .side-nav .pilot-status { flex-shrink: 0; }
+  .side-nav .brand, .side-nav .pilot-status { flex-shrink: 0; }
   .side-nav .help-link { flex-shrink: 0; min-height: 44px; }
 }
 @media (min-width: 981px) and (max-height: 820px) {
@@ -4735,7 +4735,10 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* Analysis view: figures carried the browser's default 40px margin and spilled out of their cards. */
 figure.scan-panel { margin: 0; }
-.octa-analysis .analysis-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+/* Up to four pictures: 4, 2 or 1 per row, so none is left alone on a line. */
+.octa-analysis .analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 1360px) { .octa-analysis .analysis-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .octa-analysis .analysis-grid { grid-template-columns: minmax(0, 1fr); } }
 .octa-analysis .analysis-grid > .scan-panel { width: 100%; max-width: 420px; justify-self: center; }
 .uploaded-scan-frame > p { margin: 0; padding: 16px; }
 /* When the hero grid drops to two columns the metrics card sat alone beside an empty cell. */
@@ -4747,12 +4750,11 @@ figure.scan-panel { margin: 0; }
 .scan-panel .uploaded-scan-frame { height: auto; aspect-ratio: 1; }
 .scan-panel .uploaded-scan-frame img { object-fit: contain; }
 .octa-analysis > p { margin: 12px 0 0; }
-.demo-subhead { margin: 0 0 8px; font-size: 0.95rem; }
+.demo-subhead { margin: 18px 0 8px; font-size: 0.95rem; }
 .demo-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
 .demo-charts .queue-bars { padding: 4px 2px; }
 .demo-toggle.on { border-color: #d97706; color: #7a4300; background: #fff7e6; }
-.demo-strip { margin: 10px 0 0; padding: 10px 14px; border: 1px dashed #d97706; border-radius: var(--radius); background: #fff7e6; color: #7a4300; font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.demo-strip .link-button { min-height: 32px; }
+.demo-strip { margin: 10px 0 14px; padding: 10px 14px; border: 1px dashed #d97706; border-radius: var(--radius); background: #fff7e6; color: #7a4300; font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 
 /* ── Charts: one calm system (axes, hairline grid, blue data, amber attention) ── */
 .ec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; align-items: stretch; }
@@ -4944,15 +4946,17 @@ figure.scan-panel { margin: 0; }
 /* FAZ overlay panel: AI boundary (red), equal-area circle and axes (blue), as in published FAZ figures. */
 .faz-overlay { display: block; width: 100%; height: 100%; }
 .faz-outline, .faz-circle, .faz-axes line, .faz-centre { vector-effect: non-scaling-stroke; }
-.faz-outline { fill: none; stroke: #ff4a1c; stroke-width: 2.5px; stroke-linejoin: round; }
-.faz-circle, .faz-axes line { fill: none; stroke: #1d3fd6; stroke-width: 3px; }
-.faz-centre { fill: #fff; stroke: #1d3fd6; stroke-width: 2px; }
+.faz-outline { fill: rgba(255, 74, 28, 0.16); stroke: #ff4a1c; stroke-width: 3px; stroke-linejoin: round; }
+.faz-circle, .faz-axes line { fill: none; stroke: #7dd3fc; stroke-width: 1.5px; stroke-dasharray: 5 4; }
+.vessel-tint { fill: #22d3ee; opacity: 0.72; }
+.faz-centre { fill: #fff; stroke: #0b1220; stroke-width: 2px; }
 .faz-label { fill: #fff; font-weight: 700; paint-order: stroke; stroke: #0b1220; stroke-width: 4px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .faz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 2px 0; font-size: 0.82rem; color: #33445c; }
 .faz-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .faz-legend i { width: 18px; height: 4px; border-radius: 2px; }
 .faz-legend i.red { background: #ff4a1c; }
-.faz-legend i.blue { background: #1d3fd6; }
+.faz-legend i.blue { height: 0; border-top: 2px dashed #38a9d8; border-radius: 0; }
+.faz-legend i.cyan { background: #22b8d4; }
 /* Age-group comparison inside the Alzheimer risk card: the patient's group is a highlighted card. */
 .ad-age { display: grid; gap: 12px; }
 .ad-age-callout { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 12px; background: linear-gradient(90deg, #e8f4fd, #f4f9fe); border: 1px solid #bfdcf3; }
@@ -5021,3 +5025,19 @@ figure.scan-panel { margin: 0; }
 }
 .ad-age-grid:has(li.mine) li:not(.mine) { opacity: 0.68; }
 .ad-age-grid:has(li.mine) li:not(.mine):hover { opacity: 1; }
+
+/* AI server state: sidebar and upload panel. */
+.ai-pill { display: inline-flex; align-items: center; gap: 9px; width: fit-content; font-size: 0.8rem; font-weight: 700; }
+.ai-pill i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--amber); }
+.ai-pill[data-status="ready"] i { background: var(--green); }
+.ai-pill[data-status="offline"] i { background: var(--red); }
+.ai-pill[data-status="waking"] i { animation: ai-pill-pulse 1.4s ease-in-out infinite; }
+.upload-panel .ai-pill { margin: 0 0 12px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); color: var(--navy); }
+@keyframes ai-pill-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .ai-pill i { animation: none !important; } }
+
+/* Evidence board: how much weight a source carries. */
+.evidence-level { width: fit-content; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-style: normal; font-weight: 700; background: #eef2f7; color: #475569; }
+.evidence-level.level-1 { background: #dcf5ec; color: #0b5b41; }
+.evidence-level.level-2 { background: #e0f1fb; color: #0b4f77; }
+.ad-risk-main > small { color: var(--muted); font-size: 0.8rem; }

@@ -1,0 +1,31 @@
+name: AI backend health
+
+# Not a keep-alive: GitHub starts scheduled runs only a few times a day, whatever the cron says,
+# so the web app wakes the free Render instance itself (GET /api/ai-status when the console opens).
+# This job answers one question: can the AI still wake up and load its model?
+# Render answers 429 or 502/503 while an instance sleeps or boots, so those are retried, not failures.
+on:
+  schedule:
+    - cron: "23 1,13 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wake the backend and check that the model is ready
+        env:
+          URL: https://eyezheimer-ai.onrender.com/readiness
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -sS --max-time 75 -o body.json -w '%{http_code}' "$URL" || true)
+            echo "attempt $attempt: HTTP $code"
+            if [ "$code" = 200 ]; then cat body.json; exit 0; fi
+            sleep 30
+          done
+          echo "::error::The AI backend did not become ready within about 10 minutes."
+          cat body.json || true
+          exit 1
