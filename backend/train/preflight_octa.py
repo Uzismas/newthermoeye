@@ -42,7 +42,7 @@ def main() -> int:
     print(f"[PASS] rows: {len(rows)}")
     print(f"[PASS] subjects: {len(set(subjects))}")
     print("[PASS] image and vessel-mask paths exist")
-    print("Ready for: python train_octa_segmentation.py --data-dir data/octa")
+    print("Metadata is ready")
     return 0
 
 

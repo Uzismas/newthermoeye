@@ -11,30 +11,11 @@ backend มี endpoint `POST /octa/analyze` แล้ว เมื่อ model 
 classification เป็น `indeterminate` เสมอ ไม่มี risk/confidence หรือ disease classifier
 ดูสัญญาข้อมูลและการตรวจล่าสุดใน `docs/ANALYSIS_CONTRACT.md` และ `docs/ENGINEERING_REPORT.md`
 
-## ฝึก vessel segmentation เมื่อมีข้อมูลพร้อม
+## ฝึก vessel segmentation
 
-```powershell
-cd backend/train
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-train.txt
-python preflight_octa.py --data-dir data/octa
-python train_octa_segmentation.py --data-dir data/octa --epochs 30 --batch-size 4
-```
-
-ผลลัพธ์จะอยู่ใน `backend/train/models/octa/` และยังต้องผ่าน independent validation ก่อนนำไปใช้
-กับผู้ป่วยหรือเปลี่ยนสถานะ release
-
-เมื่อต้องการให้ FastAPI โหลดโมเดล ให้คัดลอก `octa_vessel_unet.onnx` ไปไว้ที่
-`backend/models/octa/octa_vessel_unet.onnx` หลังตรวจสอบ model card แล้วเท่านั้น
-path เดิม `backend/models/octa_vessel_unet.onnx` เป็น compatibility fallback เฉพาะเมื่อ canonical path ไม่มี
-
-ถ้าเทรนครบแล้วแต่ขั้น export ONNX ถูกขัดจังหวะ ให้ export จาก checkpoint เดิมโดยไม่ต้องเทรนใหม่:
-
-```powershell
-python export_octa_artifact.py --data-dir data\octa --model-dir models\octa
-Copy-Item models\octa\octa_vessel_unet.onnx ..\models\octa\octa_vessel_unet.onnx -Force
-```
+ใช้ `train_octa_multi.py` ตัวเดียว (วิธีสั่งและกติกาแบ่งข้อมูลอยู่หัวไฟล์) สคริปต์รุ่นเก่าถูกลบแล้ว เพราะตัว export
+เขียนทับโมเดลที่ใช้จริงด้วยโครงข่ายรุ่นเก่าได้ เมื่อได้โมเดลใหม่ ให้วัดด้วย `scripts/evaluate_benchmark.py` ก่อน
+ถ้าไม่แย่กว่าเดิมจึงคัดลอกไป `backend/models/octa/` พร้อม model card แล้วรัน `scripts/sync_ai_backend.py`
 
 สำหรับ ROSE-O ที่ดาวน์โหลดจาก Zenodo ให้แตกไฟล์และสร้าง metadata ด้วย:
 
@@ -49,12 +30,7 @@ vessel segmentation เท่านั้น โดยเก็บ published spl
 เพื่อไม่ให้ test ปะปนกับการเลือกโมเดล เนื่องจาก archive ไม่ได้แจก subject mapping, `subject_id` ที่
 สร้างขึ้นจึงเป็น image identifier ไม่ใช่รหัสผู้ป่วยและไม่อาจอ้างว่าเป็น subject-grouped split ได้
 
-ทดสอบ runtime โดยไม่ต้องใช้ dataset ได้ด้วย:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe train\smoke_octa_pipeline.py
-```
+ทดสอบ runtime โดยไม่ต้องใช้ dataset: `backend\.venv\Scripts\python.exe -m unittest discover -s backend -p "test_*.py"`
 
 ## ข้อมูลที่ต้องเตรียม
 

@@ -73,6 +73,7 @@ class RuntimeReadinessTests(unittest.TestCase):
         self.assertEqual(model["status"], "runtime_missing")
         self.assertIn("virtual environment", model["error"])
 
+    @unittest.skipUnless(octa_pipeline.ONNX_MODEL_PATHS[0].is_file(), "the ONNX model is local only")
     def test_real_artifact_readiness_reports_onnx_hash_and_version(self):
         self.paths.stop()
         try:

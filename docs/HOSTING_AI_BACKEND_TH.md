@@ -28,16 +28,14 @@ backend ตรวจรหัสนี้จากหัว `X-Thermoeye-Key` �
    จะได้ที่อยู่รูป `https://xxxx.trycloudflare.com` นำไปใส่ `THERMOEYE_LOCAL_INFERENCE_URL`
 4. ตั้งสองค่าบน Vercel แล้ว Redeploy
 
-## ทางที่ 2: โฮสต์ถาวรบน Hugging Face Spaces (ฟรี)
+## ทางที่ 2: Render (ที่เว็บจริงใช้อยู่)
 
-1. สร้างชุดไฟล์ (อยู่นอก git จึงไม่ขึ้น GitHub พร้อมไฟล์โมเดล):
-   `backend\.venv\Scripts\python.exe scripts\build_space_bundle.py` → ได้โฟลเดอร์ `D:\Themoeye\deploy\hf-space` (7.7 MB)
-2. ที่ huggingface.co: New Space → SDK **Docker** → ตั้งเป็น Private หรือ Public ก็ได้ (มีรหัสกันอยู่)
-3. อัปโหลดทุกไฟล์ในโฟลเดอร์ `hf-space` (Files → Add file → Upload files)
-4. Space → Settings → Variables and secrets → เพิ่ม **Secret** ชื่อ `THERMOEYE_BACKEND_KEY`
-5. รอ build เสร็จ ที่อยู่คือ `https://<ชื่อผู้ใช้>-<ชื่อspace>.hf.space` นำไปใส่ `THERMOEYE_LOCAL_INFERENCE_URL` บน Vercel พร้อมรหัสเดียวกัน แล้ว Redeploy
+Render สร้างจากที่เก็บโค้ดส่วนตัว `Uzismas/eyezheimer-ai` ไม่ใช่จากที่เก็บนี้ แต่ให้**แก้โค้ดที่ `backend/` ที่นี่ที่เดียว** แล้วคัดลอกไป:
 
-ข้อควรรู้: Space ฟรีจะหลับเมื่อไม่มีคนใช้ คำขอแรกหลังตื่นอาจช้า 30–60 วินาที และเว็บรอแค่ 25 วินาที อาจขึ้น "unavailable" ครั้งแรก ให้ลองใหม่อีกครั้ง
+1. `backend\.venv\Scripts\python.exe scripts\sync_ai_backend.py` (คัดลอกโค้ด โมเดล และ model card ไปที่ `D:\Themoeye\_downloads\eyezheimer-ai` แล้วบอกว่ามีอะไรเปลี่ยน ไม่ commit และไม่ push ให้)
+2. ตรวจ แล้ว commit และ push ในโฟลเดอร์นั้น Render จะ deploy เอง
+
+ข้อควรรู้: แผนฟรีจะหลับเมื่อไม่มีคนใช้ 15 นาที คำขอแรกหลังตื่นใช้เวลาราวหนึ่งนาที เว็บรอให้เอง
 
 ## ตรวจว่าใช้ได้
 
