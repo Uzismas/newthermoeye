@@ -96,6 +96,9 @@ patient records, and not annotated with ground truth. They appear in earlier pre
 
 Source URLs for each image are recorded in internet-reference-images/manifest.json.
 
+2026-12-27: these nine images, and two crops of IR-01 in test-assets/scans/real-reference/, were removed from git because
+the repository is public. Local copies stay on the project computer. Older commits still contain them.
+
 None of these images may be used in YSC competition materials (poster, slide deck, demo screen,
 PDF) until reuse rights for competition presentation have been confirmed in writing from the
 respective source. The M1 demo does not require any of these images.
