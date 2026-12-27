@@ -32,6 +32,10 @@ backend/models/octa/*
 .vercel
 
 # Reference images whose reuse rights are unverified (D4); keep local only.
+internet-reference-images/*.png
+internet-reference-images/*.jpg
+internet-reference-images/*.jpeg
+test-assets/scans/real-reference/*.png
 internet-reference-images/_moved-from-public/
 internet-reference-images/research-figures/
 
