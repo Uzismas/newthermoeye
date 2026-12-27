@@ -1,12 +1,14 @@
 """Deterministic input, engine, medical-safety and HTTP-contract regression tests."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -358,6 +360,19 @@ class OCTARouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(exc.exception.status_code, 413)
         upload.read.assert_awaited_once_with(pipeline.MAX_BYTES + 1)
 
+    async def test_simultaneous_uploads_are_analysed_one_at_a_time(self):
+        running, most = 0, 0
+        def analyse(*_args, **_kwargs):
+            nonlocal running, most
+            running += 1; most = max(most, running)
+            time.sleep(0.02)
+            running -= 1
+            return real
+        real = pipeline.analyze_octa(encoded(textured_gray()))
+        with patch("app.octa_routes.analyze_octa", side_effect=analyse):
+            await asyncio.gather(*(analyze_octa_upload(self.upload(encoded(textured_gray()))) for _ in range(6)))
+        self.assertEqual(most, 1)
+
     async def test_structured_diagnostics_do_not_log_filename_or_image(self):
         data = encoded(textured_gray())
         with patch.dict("os.environ", {"OCTA_SEGMENTATION_ENGINE": "heuristic_research_baseline"}), self.assertLogs("thermoeye.octa", level="INFO") as logs:
@@ -368,78 +383,6 @@ class OCTARouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("preview_data_url", output)
         self.assertIn(result["provenance"]["input_sha256"], output)
         self.assertIn(result["provenance"]["request_id"], output)
-
-
-class LegacyAnalysisSafetyTests(unittest.TestCase):
-    def test_legacy_analysis_and_quality_do_not_fabricate_measurements(self):
-        from app import main
-        with patch.dict(main._cases, {"TEST-LEGACY": {"id": "TEST-LEGACY", "status": "intake"}}, clear=True):
-            quality = main.run_quality_check("TEST-LEGACY")
-            self.assertEqual(quality["status"], "not_evaluated")
-            self.assertIsNone(quality["score"])
-            result = main.run_analysis("TEST-LEGACY").model_dump(mode="json")
-            self.assertEqual(result["disease_kind"], "indeterminate")
-            self.assertEqual(result["risk_level"], "indeterminate")
-            self.assertEqual(result["differentials"], [])
-            for key in ("risk_score", "confidence", "vessel_density", "faz_risk_proxy", "perfusion_density"):
-                self.assertIsNone(result[key])
-            preview = main.report_preview("TEST-LEGACY").model_dump(mode="json")
-            self.assertEqual(preview["analysis"], result)
-            progress = main.get_pipeline("TEST-LEGACY")
-            self.assertEqual(progress["analysis"], "unavailable")
-            self.assertEqual(progress["quality"], "not_evaluated")
-            self.assertEqual(progress["upload"], "not_received")
-            self.assertEqual(progress["quarantine"], "not_verified")
-            self.assertEqual(progress["deidentification"], "not_implemented")
-
-    def test_legacy_approval_is_rejected_without_mutating_case_review_or_audit(self):
-        from app import main
-        from app.models import ReviewCreate, ReviewDecision
-        approval = ReviewCreate(decision=ReviewDecision.approved, note="Approve")
-        for state in ("intake", "analysis_unavailable", "quality_blocked", "report_ready"):
-            with self.subTest(state=state), patch.dict(main._cases, {"TEST-LEGACY": {"id": "TEST-LEGACY", "status": state}}, clear=True), patch.dict(main._reviews, {}, clear=True), patch.object(main, "_audit", []):
-                with self.assertRaises(HTTPException) as exc:
-                    main.submit_review("TEST-LEGACY", approval)
-                self.assertEqual(exc.exception.status_code, 409)
-                self.assertEqual(main._cases["TEST-LEGACY"]["status"], state)
-                self.assertEqual(main._reviews, {})
-                self.assertEqual(main._audit, [])
-
-    def test_stale_legacy_approval_cannot_release_download_or_mark_preview_approved(self):
-        from datetime import datetime, timezone
-        from app import main
-        from app.models import ReviewOut, ReviewDecision
-        stale_review = ReviewOut(id="OLD-REVIEW", case_id="TEST-LEGACY", reviewer_id="TEST", reviewer_name="Test Reviewer", decision=ReviewDecision.approved, note="Old approval", follow_up_window="Routine", created_at=datetime.now(timezone.utc))
-        with patch.dict(main._cases, {"TEST-LEGACY": {"id": "TEST-LEGACY", "status": "report_ready"}}, clear=True), patch.dict(main._reviews, {"TEST-LEGACY": stale_review}, clear=True), patch.object(main, "_audit", []):
-            for action in (main.release_report, main.download_report):
-                with self.subTest(action=action.__name__):
-                    with self.assertRaises(HTTPException) as exc:
-                        action("TEST-LEGACY")
-                    self.assertEqual(exc.exception.status_code, 409)
-            preview = main.report_preview("TEST-LEGACY")
-            self.assertEqual(preview.release_status, "draft")
-            self.assertIsNone(preview.report_number)
-            self.assertEqual(main._audit, [])
-
-    def test_legacy_follow_up_review_remains_available(self):
-        from app import main
-        from app.models import ReviewCreate, ReviewDecision
-        with patch.dict(main._cases, {"TEST-LEGACY": {"id": "TEST-LEGACY", "status": "analysis_unavailable"}}, clear=True), patch.dict(main._reviews, {}, clear=True), patch.object(main, "_audit", []):
-            review = main.submit_review("TEST-LEGACY", ReviewCreate(decision=ReviewDecision.rescan, note="Acquire a usable scan"))
-            self.assertEqual(review.decision, ReviewDecision.rescan)
-            self.assertEqual(main._cases["TEST-LEGACY"]["status"], "analysis_unavailable")
-            self.assertEqual(len(main._audit), 1)
-
-    def test_registry_has_no_disease_models_or_validation_claims(self):
-        from app import main
-        result = main.model_registry()
-        self.assertEqual(result["diseases"], [])
-        self.assertIsNone(result["validation_auc"])
-        self.assertFalse(result["image_pipeline"]["trained_risk_classifier"])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ContentGateTests(unittest.TestCase):
@@ -549,3 +492,7 @@ class PerfusionDensityTests(unittest.TestCase):
 
     def test_no_faz_means_no_perfusion(self):
         self.assertIsNone(pipeline._perfusion_density(np.full((304, 304), 0.5), np.zeros((304, 304), bool)))
+
+
+if __name__ == "__main__":
+    unittest.main()

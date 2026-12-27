@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
     const file = form.get("image");
     if (!(file instanceof File) || !file.size) return error("A non-empty image is required.", 400);
-    if (file.size > MAX_IMAGE_BYTES) return error("Maximum image size is 8 MB.", 413);
+    if (file.size > MAX_IMAGE_BYTES) return error("Maximum image size is 4 MB.", 413);
     const bytes = await file.arrayBuffer();
     const mime = detectImageMime(new Uint8Array(bytes));
     if (!mime || !mimeMatches(file.type, mime)) return error("Image signature and MIME type must match JPEG, PNG, WebP, or TIFF.", 415);

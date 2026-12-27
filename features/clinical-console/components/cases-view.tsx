@@ -85,7 +85,7 @@ export function CasesView({
               <span>PNG</span>
               <span>WebP</span>
               <span>TIFF</span>
-              <span className="upload-format-limit">Max 8 MB</span>
+              <span className="upload-format-limit">Max 4 MB</span>
             </span>
             <span className="file-picker-button">Choose scan image(s)</span>
             <span className={uploadLabel.endsWith(" selected") ? "upload-state ready" : "upload-state"}>
@@ -107,7 +107,14 @@ export function CasesView({
               <select name="sex" aria-label="Patient sex" defaultValue="Female">
                 <option>Female</option>
                 <option>Male</option>
-                <option>Not specified</option>
+              </select>
+            </label>
+            <label>
+              <span>Eye</span>
+              <select name="eye" aria-label="Scanned eye" defaultValue="">
+                <option value="">Choose the eye</option>
+                <option value="OD">Right (OD)</option>
+                <option value="OS">Left (OS)</option>
               </select>
             </label>
             <label>
@@ -142,7 +149,7 @@ export function CasesView({
             <label>
               <input type="checkbox" name="consentTraining" /> Model training allowed
             </label>
-            <p className="consent-note">Consent fields are recorded in the researcher&apos;s case record. Backend enforcement is not yet implemented in this research prototype.</p>
+            <p className="consent-note">Screening consent is required to upload. These choices are not saved with the case in this research prototype.</p>
           </div>
 
           {localError ? (
@@ -173,6 +180,17 @@ export function CasesView({
                 return;
               }
 
+              const eye = getField("eye");
+              if (eye !== "OD" && eye !== "OS") {
+                setLocalError("Choose which eye was scanned.");
+                return;
+              }
+
+              if (!form?.querySelector<HTMLInputElement>('[name="consentScreening"]')?.checked) {
+                setLocalError("Screening consent is required before a scan can be uploaded.");
+                return;
+              }
+
               if (files.length > 20) {
                 setLocalError("Choose up to 20 images at a time.");
                 return;
@@ -183,13 +201,14 @@ export function CasesView({
               analyzingRef.current = true;
               setIsAnalyzing(true);
               if (files.length > 1) {
-                void runBatch(files, { age: Number(getField("age")), sex: getField("sex") === "Male" ? "M" : "F", scanType: getField("scanType") || "OCTA macula", scanMm: getField("scanMm") })
+                void runBatch(files, { age: Number(getField("age")), eye, sex: getField("sex") === "Male" ? "M" : "F", scanType: getField("scanType") || "OCTA macula", scanMm: getField("scanMm") })
                   .finally(() => { analyzingRef.current = false; setIsAnalyzing(false); });
                 return;
               }
               void createBaselineDemoCase(file, {
                 caseCode: getField("caseCode"),
                 age: Number(getField("age")),
+                eye,
                 sex: getField("sex") === "Male" ? "M" : "F",
                 scanType: getField("scanType") || "OCTA macula",
                 scanMm: getField("scanMm"),
@@ -220,6 +239,7 @@ export function CasesView({
 type DemoCaseInput = {
   age: number;
   caseCode: string;
+  eye: CaseRecord["eye"];
   scanType: string;
   scanMm: string; // empty: the model estimates it
   sex: "F" | "M";
@@ -236,7 +256,7 @@ async function createBaselineDemoCase(file: File, input: DemoCaseInput): Promise
 }
 
 async function analyzeImage(file: File, scanMm: string) {
-  if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error("Choose a non-empty image up to 8 MB.");
+  if (!file.size || file.size > MAX_IMAGE_BYTES) throw new Error("Choose a non-empty image up to 4 MB.");
   if (NON_OCT_FILENAME.test(file.name)) throw new Error("Explicit non-OCT photograph filename. Upload an OCT/OCTA scan.");
   const mime = detectImageMime(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
   if (!mime || !mimeMatches(file.type, mime)) throw new Error("Image signature must match JPEG, PNG, WebP, or TIFF.");

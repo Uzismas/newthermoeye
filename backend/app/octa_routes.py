@@ -1,5 +1,6 @@
 """FastAPI routes for local OCTA image measurement."""
 
+import asyncio
 import hmac
 import json
 import logging
@@ -27,6 +28,8 @@ MIME_FORMATS = {
     "image/tiff": "TIFF", "image/tif": "TIFF", "image/x-tiff": "TIFF",
 }
 logger = logging.getLogger("thermoeye.octa")
+# shortcut: one scan at a time (8 together needed 570 MB of the free host's 512), raise when the host has more memory and CPU
+_one_scan = asyncio.Semaphore(1)
 
 
 @router.post("/analyze")
@@ -51,7 +54,8 @@ async def analyze_octa_upload(image: UploadFile = File(...), scan_mm: Annotated[
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Image is larger than 8 MB.")
     request_id = str(uuid4())
     try:
-        result = await run_in_threadpool(analyze_octa, data, image.filename, scan_mm=scan_mm, mime_type=content_type or None, request_id=request_id, expected_format=expected_format)
+        async with _one_scan:
+            result = await run_in_threadpool(analyze_octa, data, image.filename, scan_mm=scan_mm, mime_type=content_type or None, request_id=request_id, expected_format=expected_format)
     except OCTAInputError as exc:
         logger.info(json.dumps({"event": "octa_input_rejected", "request_id": request_id, "failure_reason": str(exc)}))
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc

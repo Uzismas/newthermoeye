@@ -19,7 +19,7 @@ const { normalizeAnalysis, unavailableAnalysis } = loadTs(resolve(root, "analysi
 const { createCaseFromClinicalInput, metricsFromAnalysis } = loadTs(resolve(root, "clinical-analysis.ts"));
 const { validateUploadedCase, mergeServerCases, canReleaseResearchReport, withTransientPreview } = loadTs(resolve(root, "case-state.ts"));
 const makeCase = (id, value, status = "measured") => createCaseFromClinicalInput({
-  caseCode: id, age: 68, sex: "F", scanType: "OCTA macula", fileName: "private-file.png", uploadedImageUrl: "data:image/png;base64,YQ==",
+  caseCode: id, age: 68, eye: "OD", sex: "F", scanType: "OCTA macula", fileName: "private-file.png", uploadedImageUrl: "data:image/png;base64,YQ==",
   metrics: metricsFromAnalysis(normalizeAnalysis({ analysisStatus: status, engine: "heuristic_research_baseline", metricUnit: "percent_0_100", vesselDensity: value, fazRisk: 38, perfusion: 42, qualityScore: 80 })),
 });
 const first = makeCase("TE-FIRST", 16);
@@ -43,7 +43,7 @@ for (const bad of ["16", Number.NaN, Infinity, -1, 101, undefined]) {
   const c = structuredClone(first); c.analysisMetrics.vesselDensity = bad;
   assert.equal(validateUploadedCase(c).ok, false, `invalid percent ${bad}`);
 }
-const pending = createCaseFromClinicalInput({ caseCode: "TE-NONE", age: 68, sex: "F", scanType: "OCTA", metrics: metricsFromAnalysis(unavailableAnalysis()) });
+const pending = createCaseFromClinicalInput({ caseCode: "TE-NONE", age: 68, eye: "OD", sex: "F", scanType: "OCTA", metrics: metricsFromAnalysis(unavailableAnalysis()) });
 assert.equal(validateUploadedCase(pending).ok, true, "nullable unavailable case accepted");
 const staleFirst = makeCase("TE-FIRST", 88);
 assert.deepEqual(mergeServerCases([second, first], [staleFirst], true).map((item) => item.analysisMetrics.vesselDensity), [42, 16], "delayed snapshot cannot replace successful upload");

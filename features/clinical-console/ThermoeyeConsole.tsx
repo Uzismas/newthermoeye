@@ -613,35 +613,27 @@ function saveBlob(blob: Blob, fileName: string) {
 }
 
 async function imageUrlToJpegDataUrl(url: string) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("The uploaded scan could not be prepared for the PDF.");
-
+  // Loaded by an image element, not fetch(): the CSP allows data: and blob: for images only.
   const source = document.createElement("img");
-  const objectUrl = URL.createObjectURL(await response.blob());
+  await new Promise<void>((resolve, reject) => {
+    source.onload = () => resolve();
+    source.onerror = () => reject(new Error("The uploaded scan could not be decoded."));
+    source.src = url;
+  });
 
-  try {
-    await new Promise<void>((resolve, reject) => {
-      source.onload = () => resolve();
-      source.onerror = () => reject(new Error("The uploaded scan could not be decoded."));
-      source.src = objectUrl;
-    });
-
-    const maxDimension = 1800;
-    const sourceWidth = source.naturalWidth || 1200;
-    const sourceHeight = source.naturalHeight || 900;
-    const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
-    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("The uploaded scan could not be prepared for the PDF.");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.88);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const maxDimension = 1800;
+  const sourceWidth = source.naturalWidth || 1200;
+  const sourceHeight = source.naturalHeight || 900;
+  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The uploaded scan could not be prepared for the PDF.");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.88);
 }
 
 function getDownloadFileName(response: Response) {

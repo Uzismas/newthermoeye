@@ -25,7 +25,7 @@ try {
   await page.send("DOM.setFileInputFiles", { nodeId, files: [OCTA] });
   await sleep(900);
 
-  await page.evaluate(`(() => { const c = document.querySelector("[name='caseCode']"); if (c) c.value = "TE-DEMO-024"; return true; })()`);
+  await page.evaluate(`(() => { document.querySelector("[name='eye']").value = "OD"; const c = document.querySelector("[name='caseCode']"); if (c) c.value = "TE-DEMO-024"; return true; })()`);
   await sleep(1200);
 
   console.log("clicking…");

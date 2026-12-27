@@ -74,12 +74,12 @@ export function normalizeCaseRecord(c: CaseRecord): CaseRecord {
   };
 }
 export function createCaseFromClinicalInput(input: {
-  age: number; caseCode: string; eye?: CaseRecord["eye"]; fileName?: string;
+  age: number; caseCode: string; eye: CaseRecord["eye"]; fileName?: string;
   metrics: BaselineAnalysisMetrics; scanType: string; sex: CaseRecord["sex"]; uploadedImageUrl?: string;
 }): CaseRecord {
   const id = input.caseCode.trim().toUpperCase().replace(/\s+/g, "-") || `TE-${crypto.randomUUID().toUpperCase()}`;
   return normalizeCaseRecord({
-    id, age: input.age, sex: input.sex, scanType: input.scanType, eye: input.eye ?? "OD",
+    id, age: input.age, sex: input.sex, scanType: input.scanType, eye: input.eye,
     riskLevel: "indeterminate", riskScore: null, confidence: null, qualityLabel: "N/A",
     status: "Analysis unavailable", context: `${input.age}${input.sex} · ${input.scanType}`,
     density: "N/A", heatmap: "Unavailable", note: "Indeterminate",

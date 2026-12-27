@@ -107,9 +107,16 @@ try {
   `);
   await waitFor(cdp, `document.body.innerText.includes("first-octa.png selected")`);
   await clickButton(cdp, "Queue secure screening");
+  await waitFor(cdp, `document.body.innerText.includes("Choose which eye was scanned")`);
+  await cdp.eval(`document.querySelector("[name='eye']").value = "OS"; document.querySelector("[name='consentScreening']").click()`);
+  await clickButton(cdp, "Queue secure screening");
+  await waitFor(cdp, `document.body.innerText.includes("Screening consent is required")`);
+  await cdp.eval(`document.querySelector("[name='consentScreening']").click()`);
+  await clickButton(cdp, "Queue secure screening");
   await waitFor(cdp, `document.body.innerText.includes("Analysis Result") && document.body.innerText.includes("TE-SMOKE-FIRST")`);
   await waitFor(cdp, `document.body.innerText.includes("first-octa.png") && document.body.innerText.includes("16%")`);
   assert.equal(await cdp.eval(`document.body.innerText.includes("Disease risk: N/A")`), true);
+  assert.equal(await cdp.eval(`(async () => (await (await fetch("/api/cases/TE-SMOKE-FIRST/report/preview")).json()).caseRecord.eye)()`), "OS", "the chosen eye is saved");
   await clickButton(cdp, "Dashboard");
   await waitFor(cdp, `document.body.innerText.includes("Selected Case Review")`);
 
@@ -144,6 +151,7 @@ try {
   await waitFor(cdp, `Boolean(document.querySelector("#scan-file"))`);
   await cdp.eval(`(async () => {
     document.querySelector("[name='caseCode']").value = "TE-SMOKE-SECOND";
+    document.querySelector("[name='eye']").value = "OD";
     const canvas = document.createElement("canvas"); canvas.width = 320; canvas.height = 320;
     canvas.getContext("2d").fillRect(0, 0, 320, 320);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -154,6 +162,11 @@ try {
   await waitFor(cdp, `document.body.innerText.includes("Analysis Result") && document.body.innerText.includes("TE-SMOKE-SECOND") && document.body.innerText.includes("42%")`);
   const pair = await cdp.eval(`(async () => Promise.all(["TE-SMOKE-FIRST", "TE-SMOKE-SECOND"].map(async (id) => (await (await fetch("/api/cases/" + id + "/report/preview")).json()).caseRecord.analysisMetrics.vesselDensity)))()`);
   assert.deepEqual(pair, [16, 42], "separate uploads keep separate report measurements");
+  await clickButton(cdp, "Data Insights");
+  await waitFor(cdp, `[...document.querySelectorAll("button")].some((item) => item.textContent.includes("Export Insights Report"))`);
+  await clickButton(cdp, "Export Insights Report");
+  await clickButton(cdp, "Data Management");
+  await waitFor(cdp, `document.body.innerText.includes("Insights PDF downloaded for TE-SMOKE-SECOND with uploaded scan")`);
   await clickButton(cdp, "Dashboard");
   await waitFor(cdp, `document.body.innerText.includes("Selected Case Review") && document.body.innerText.includes("TE-SMOKE-SECOND")`);
   await clickButton(cdp, "Preview report");

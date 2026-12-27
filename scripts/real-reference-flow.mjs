@@ -112,7 +112,7 @@ async function uploadFixture(cdp, fixture) {
     (async () => {
       const input = document.querySelector("#scan-file");
       if (!input) throw new Error("File input not found");
-      const caseCode = document.querySelector('[name="caseCode"]');
+      document.querySelector("[name='eye']").value = "OD"; const caseCode = document.querySelector('[name="caseCode"]');
       if (caseCode) caseCode.value = ${JSON.stringify(fixture.caseCode)};
       const age = document.querySelector('[name="age"]');
       if (age) age.value = "68";
