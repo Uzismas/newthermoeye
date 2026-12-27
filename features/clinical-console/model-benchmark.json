@@ -1,0 +1,344 @@
+{
+  "modelSha": "3cc61e358782ed9548e09cd7d5bce9832a991526e24b02d01b1585d56f861115",
+  "testImages": 320,
+  "vessel": [
+    {
+      "dataset": "ROSSA",
+      "images": 100,
+      "oldDice": 0.67,
+      "dice": 0.853,
+      "worseImages": 0,
+      "sensitivity": 0.851,
+      "precision": 0.86,
+      "oldDensityError": 4.96,
+      "densityError": 0.87,
+      "oldDensityR": 0.774,
+      "densityR": 0.827
+    },
+    {
+      "dataset": "OCTA500_3M",
+      "images": 50,
+      "oldDice": 0.608,
+      "dice": 0.851,
+      "worseImages": 0,
+      "sensitivity": 0.877,
+      "precision": 0.83,
+      "oldDensityError": 5.66,
+      "densityError": 0.45,
+      "oldDensityR": 0.046,
+      "densityR": 0.793
+    },
+    {
+      "dataset": "OCTA500_6M",
+      "images": 100,
+      "oldDice": 0.643,
+      "dice": 0.836,
+      "worseImages": 0,
+      "sensitivity": 0.863,
+      "precision": 0.812,
+      "oldDensityError": 3.26,
+      "densityError": 0.66,
+      "oldDensityR": 0.448,
+      "densityR": 0.917
+    },
+    {
+      "dataset": "ROSE",
+      "images": 9,
+      "oldDice": 0.699,
+      "dice": 0.743,
+      "worseImages": 0,
+      "sensitivity": 0.765,
+      "precision": 0.728,
+      "oldDensityError": 1.66,
+      "densityError": 2.09,
+      "oldDensityR": 0.822,
+      "densityR": 0.715
+    }
+  ],
+  "faz": [
+    {
+      "dataset": "ROSE",
+      "images": 9,
+      "oldDice": 0.872,
+      "dice": 0.899,
+      "missed": 0,
+      "oldMissed": 0,
+      "oldErrorMm2": 0.037,
+      "errorMm2": 0.029,
+      "r": 0.95
+    },
+    {
+      "dataset": "OCTAGON 3mm deep",
+      "images": 13,
+      "oldDice": 0.692,
+      "dice": 0.806,
+      "missed": 1,
+      "oldMissed": 2,
+      "oldErrorMm2": 0.102,
+      "errorMm2": 0.07,
+      "r": 0.245
+    },
+    {
+      "dataset": "OCTAGON 3mm superficial",
+      "images": 17,
+      "oldDice": 0.799,
+      "dice": 0.837,
+      "missed": 0,
+      "oldMissed": 1,
+      "oldErrorMm2": 0.072,
+      "errorMm2": 0.069,
+      "r": 0.752
+    },
+    {
+      "dataset": "OCTAGON 6mm deep",
+      "images": 16,
+      "oldDice": 0.698,
+      "dice": 0.747,
+      "missed": 1,
+      "oldMissed": 2,
+      "oldErrorMm2": 0.164,
+      "errorMm2": 0.137,
+      "r": 0.898
+    },
+    {
+      "dataset": "OCTAGON 6mm superficial",
+      "images": 15,
+      "oldDice": 0.741,
+      "dice": 0.829,
+      "missed": 0,
+      "oldMissed": 1,
+      "oldErrorMm2": 0.096,
+      "errorMm2": 0.055,
+      "r": 0.655
+    }
+  ],
+  "modality": {
+    "crossSections": 594,
+    "refused": 594,
+    "octaScans": 320,
+    "wronglyRefused": 0
+  },
+  "scanSize": {
+    "images": 220,
+    "correct": 219
+  },
+  "trainImages": 1177,
+  "rose": {
+    "vessel": {
+      "auc": 0.931,
+      "accuracy": 0.902,
+      "dice": 0.743,
+      "sensitivity": 0.765,
+      "specificity": 0.936,
+      "precision": 0.728
+    },
+    "pixels": {
+      "tp": 184218,
+      "fn": 61162,
+      "fp": 69036,
+      "tn": 1012688
+    },
+    "roc": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0007,
+        0.3178
+      ],
+      [
+        0.0032,
+        0.4394
+      ],
+      [
+        0.0061,
+        0.4939
+      ],
+      [
+        0.013,
+        0.5683
+      ],
+      [
+        0.0257,
+        0.643
+      ],
+      [
+        0.0381,
+        0.6884
+      ],
+      [
+        0.0506,
+        0.7221
+      ],
+      [
+        0.0638,
+        0.7507
+      ],
+      [
+        0.0794,
+        0.7765
+      ],
+      [
+        0.0991,
+        0.8024
+      ],
+      [
+        0.1279,
+        0.8323
+      ],
+      [
+        0.1855,
+        0.8743
+      ],
+      [
+        0.2751,
+        0.9181
+      ],
+      [
+        0.456,
+        0.9674
+      ],
+      [
+        0.5987,
+        0.9865
+      ],
+      [
+        0.7311,
+        0.9952
+      ],
+      [
+        0.9399,
+        0.9998
+      ],
+      [
+        1.0,
+        1.0
+      ],
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "rocAtThreshold": {
+      "fpr": 0.0638,
+      "tpr": 0.7507
+    },
+    "faz": {
+      "dice": 0.9,
+      "maeMm2": 0.029,
+      "r": 0.95,
+      "bandAgree": 9
+    },
+    "perImage": [
+      {
+        "id": "01",
+        "accuracy": 94.4,
+        "dice": 0.815,
+        "sensitivity": 86.7,
+        "specificity": 95.7,
+        "fazDice": 0.913,
+        "faz": 0.314,
+        "expertFaz": 0.3,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "02",
+        "accuracy": 92.5,
+        "dice": 0.758,
+        "sensitivity": 77.7,
+        "specificity": 95.1,
+        "fazDice": 0.823,
+        "faz": 0.199,
+        "expertFaz": 0.277,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "03",
+        "accuracy": 91.5,
+        "dice": 0.771,
+        "sensitivity": 83.0,
+        "specificity": 93.3,
+        "fazDice": 0.935,
+        "faz": 0.414,
+        "expertFaz": 0.408,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "04",
+        "accuracy": 90.6,
+        "dice": 0.773,
+        "sensitivity": 84.7,
+        "specificity": 91.9,
+        "fazDice": 0.937,
+        "faz": 0.371,
+        "expertFaz": 0.412,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "05",
+        "accuracy": 92.8,
+        "dice": 0.758,
+        "sensitivity": 84.5,
+        "specificity": 94.1,
+        "fazDice": 0.863,
+        "faz": 0.14,
+        "expertFaz": 0.154,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "06",
+        "accuracy": 85.7,
+        "dice": 0.669,
+        "sensitivity": 60.9,
+        "specificity": 93.4,
+        "fazDice": 0.893,
+        "faz": 0.195,
+        "expertFaz": 0.171,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "07",
+        "accuracy": 87.8,
+        "dice": 0.702,
+        "sensitivity": 66.2,
+        "specificity": 93.8,
+        "fazDice": 0.859,
+        "faz": 0.212,
+        "expertFaz": 0.18,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "08",
+        "accuracy": 88.5,
+        "dice": 0.727,
+        "sensitivity": 72.5,
+        "specificity": 92.7,
+        "fazDice": 0.948,
+        "faz": 0.427,
+        "expertFaz": 0.452,
+        "band": "moderate",
+        "expertBand": "moderate"
+      },
+      {
+        "id": "09",
+        "accuracy": 87.9,
+        "dice": 0.715,
+        "sensitivity": 71.8,
+        "specificity": 92.2,
+        "fazDice": 0.923,
+        "faz": 0.302,
+        "expertFaz": 0.329,
+        "band": "moderate",
+        "expertBand": "moderate"
+      }
+    ]
+  }
+}

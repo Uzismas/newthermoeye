@@ -1,18 +1,22 @@
 {
-  "name": "Thermoeye OCTA vessel segmentation baseline",
-  "scope": "Vessel segmentation only; not AD/MCI classification or diagnosis",
-  "image_size": 256,
+  "name": "Eyezheimer OCTA vessel, FAZ and scan-type network",
+  "scope": "Main vessels, fine vessels and FAZ outlines, 3 or 6 mm scan size, and OCTA-or-not; not AD/MCI classification or diagnosis",
   "runtime_artifact": "octa_vessel_unet.onnx",
+  "artifact_sha256": "3cc61e358782ed9548e09cd7d5bce9832a991526e24b02d01b1585d56f861115",
+  "image_size": 384,
   "runtime_input_shape": [
     1,
     1,
-    256,
-    256
+    384,
+    384
   ],
   "runtime_input_dtype": "float32",
-  "runtime_normalization": "Pillow L, bilinear resize to 256x256, divide by 255; unsigned 16-bit inputs first use fixed /65535 scaling then quantize to 8-bit",
-  "preprocessing_version": "octa-luma-u16-v2",
-  "artifact_sha256": "195ff40370049e3be850b88ed8bed68f05abd006565afd1fbe01de6982777c87",
+  "runtime_outputs": {
+    "mask_logits": "[1,3,384,384]: main vessels, fine vessels, FAZ",
+    "scan_logits": "[1,2]: 6 mm rather than 3 mm, not an en-face OCTA scan"
+  },
+  "runtime_normalization": "Pillow L, longest side reduced to 1024 px, bilinear resize to 384x384, divide by 255; contrast normalisation is inside the graph; unsigned 16-bit inputs first use fixed /65535 scaling",
+  "preprocessing_version": "octa-luma-u16-v3",
   "model_task": "vessel_segmentation",
   "clinically_validated": false,
   "disease_classifier_available": false,
@@ -20,20 +24,44 @@
   "failure_behavior": "analysis_status unavailable, engine none and null measurements; never automatic heuristic fallback",
   "measurement_unit": "percent_0_100",
   "measurement_definitions": {
-    "vessel_density": "Vessel pixels / all pixels in the nearest-neighbour resized source-dimension mask * 100",
+    "vessel_density": "Main vessels and branches: pixels above 0.5 / all pixels * 100",
+    "fine_vessel_density": "Main vessels plus fine capillaries (ROSE-O labelling style, trained on 25 images): pixels above 0.5 / all pixels * 100",
     "faz_risk_proxy": "Non-vessel fraction in the central 30% rectangle * 100; not anatomical FAZ area or disease risk",
-    "perfusion_density": "Percent of the 304x304 grid brighter than the FAZ noise floor (FAZ mean + 3 SD); null when no FAZ is found. On the 9 ROSE-O test images it covers 94% of expert-drawn vessels and under 2% of the FAZ. Not comparable with device-reported vessel density.",
-    "faz_area_mm2": "Foveal avascular zone: dark region grown from the darkest central point after a 5x5 box blur (threshold 0.40 x image median) on a 304x304 grid, assuming a 3x3 mm scan. Tuned on 30 ROSE-O train images; 9 held-out test images vs expert FAZ labels: Dice 0.87, mean area error 0.037 mm2, r 0.92.",
-    "alzheimer_faz_index": "Literature-based likelihood ratio (equal prior) of Alzheimer vs control FAZ distributions: control 0.275 +/- 0.10 mm2 (O'Bryhim et al. 2018), Alzheimer shift SMD 0.54 (Frontiers in Aging Neuroscience 2022). Not a trained or validated classifier; no accuracy measured."
+    "perfusion_density": "Percent of the 384x384 grid brighter than the FAZ noise floor (FAZ mean + 3 SD); null when no FAZ is found. Not comparable with device-reported density.",
+    "faz_area_mm2": "One connected region grown from the most FAZ-like pixel, evidence = 0.35 * network + 0.65 * darkness relative to the scan median; share of the scan * (scan width in mm)^2. Scan width comes from the operator or the network's 3-or-6 mm estimate.",
+    "alzheimer_faz_index": "Likelihood ratio (equal prior) of Alzheimer vs healthy FAZ: healthy 0.266 +/- 0.097 mm2 (Samara 2015), Alzheimer shift SMD 0.33, p = 0.06 (Mathew 2025, 36 studies). Not a trained or validated classifier; no accuracy measured."
   },
-  "runtime_output": "sigmoid(logits) thresholded at 0.5; nearest-neighbour resize to source dimensions",
-  "device": "cpu",
-  "checkpoint": "models\\octa\\octa_vessel_unet.pt",
-  "test": {
-    "loss": 0.9574043684535556,
-    "dice": 0.707841674486796
+  "training": {
+    "images": 1177,
+    "cross_sections": 1270,
+    "epochs": 36,
+    "parameters": 1558469,
+    "script": "backend/train/train_octa_multi.py",
+    "datasets": "ROSSA (MIT), OCTA-500 en-face (CC BY 4.0), OCTAGON (CC BY-NC 4.0, non-commercial), ROSE-O (CC BY 4.0), OCTDL (CC BY 4.0, negatives only)",
+    "label_weights": {
+      "drawn_by_people": 1.0,
+      "segmentation_tool": 0.4
+    },
+    "epoch_choice": "best validation Dice"
   },
-  "test_rows": 9,
-  "split": "published ROSE-O test split",
-  "note": "Artifact exported from the completed checkpoint; independent clinical validation is required."
+  "test": "features/clinical-console/model-benchmark.json (scripts/evaluate_benchmark.py)",
+  "note": "Research artifact; independent clinical validation is required.",
+  "test_summary": {
+    "images": 320,
+    "vessel_dice": {
+      "ROSSA": 0.853,
+      "OCTA500_3M": 0.851,
+      "OCTA500_6M": 0.836,
+      "ROSE": 0.743
+    },
+    "faz_dice": {
+      "ROSE": 0.899,
+      "OCTAGON 3mm deep": 0.806,
+      "OCTAGON 3mm superficial": 0.837,
+      "OCTAGON 6mm deep": 0.747,
+      "OCTAGON 6mm superficial": 0.829
+    },
+    "scan_size_correct": "219/220",
+    "cross_sections_refused": "594/594"
+  }
 }

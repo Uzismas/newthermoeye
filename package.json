@@ -17,6 +17,7 @@
     "local-demo-stop": "node scripts/local-demo.mjs stop",
     "clinical-format-test": "node --import ./scripts/register-test-typescript.mjs scripts/clinical-format-regression.mjs",
     "contract-test": "node --import ./scripts/register-test-typescript.mjs scripts/analysis-contract-regression.mjs",
+    "ai-backend-test": "node --import ./scripts/register-test-typescript.mjs scripts/ai-backend-regression.mjs",
     "ui-safety-test": "node scripts/ui-safety-regression.cjs",
     "state-test": "node scripts/state-regression.mjs",
     "persistence-test": "node --import ./scripts/register-test-typescript.mjs scripts/persistence-regression.mjs",

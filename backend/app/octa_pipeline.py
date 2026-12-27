@@ -14,7 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import uuid4
 import warnings
 
@@ -22,9 +22,12 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 MODEL_ROOT = Path(__file__).resolve().parents[1] / "models"
-PIPELINE_VERSION = "octa-measurement-2026.09.19"
-PREPROCESSING_VERSION = "octa-luma-u16-v2"
+PIPELINE_VERSION = "octa-measurement-2026.12.27"
+PREPROCESSING_VERSION = "octa-luma-u16-v3"
 MAX_PIXELS = 16_000_000
+# Larger exports are reduced to this before any analysis: a 4000 px upload needed 626 MB and killed the 512 MB host,
+# and the content gate only knows the texture of scans near their native 300-1000 px.
+MAX_SIDE = 1024
 MAX_BYTES = 8 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "TIFF"}
 COLOR_FRACTION_WARNING_THRESHOLD = 0.12
@@ -33,6 +36,8 @@ ONNX_MODEL_PATHS = (
     MODEL_ROOT / "octa_vessel_unet.onnx",  # Earlier local installations.
 )
 ONNX_THRESHOLD = 0.5
+NET_SIZE = 384  # fixed network input, see backend/train/train_octa_multi.py
+TESTED_SCAN_MM = (3.0, 6.0)  # scan sizes with expert-labelled test images
 
 
 class OCTAInputError(ValueError):
@@ -41,6 +46,12 @@ class OCTAInputError(ValueError):
 
 class OCTAEngineError(RuntimeError):
     """A non-sensitive reason for unavailable segmentation."""
+
+
+def _limit_side(image: Image.Image) -> np.ndarray:
+    if max(image.size) > MAX_SIDE:
+        image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.BOX)
+    return np.asarray(image)
 
 
 def _load_grayscale(data: bytes, expected_format: str | None = None) -> tuple[np.ndarray, int, int, dict[str, Any], float]:
@@ -65,16 +76,18 @@ def _load_grayscale(data: bytes, expected_format: str | None = None) -> tuple[np
                 if getattr(image, "n_frames", 1) != 1:
                     raise OCTAInputError("Multi-frame images are unsupported; export one OCT/OCTA image.")
                 original_mode, decoded_format = image.mode, image.format
+                if max(width, height) > MAX_SIDE:
+                    image.draft(None, (MAX_SIDE, MAX_SIDE))  # JPEG only: decode at a reduced size
                 image.load()
                 if original_mode.startswith("I;16") or original_mode == "I":
                     values = np.asarray(image)
                     if values.min() < 0 or values.max() > 65535:
                         raise OCTAInputError("Only unsigned 16-bit integer grayscale is supported.")
-                    gray = values.astype(np.float32) / 65535.0
+                    gray = _limit_side(Image.fromarray(values.astype(np.float32) / 65535.0))
                     conversion = "Unsigned 16-bit grayscale / 65535; fixed full-range normalization"
                     color_fraction = 0.0
                 elif original_mode in {"1", "L", "LA", "P", "RGB", "RGBA", "CMYK", "YCbCr"}:
-                    gray = np.asarray(image.convert("L"), dtype=np.float32) / 255.0
+                    gray = _limit_side(image.convert("L")).astype(np.float32) / 255.0
                     conversion = "Pillow ITU-R 601 luma (0.299R + 0.587G + 0.114B) / 255; alpha ignored"
                     sample = image.copy()
                     sample.thumbnail((512, 512), Image.Resampling.NEAREST)
@@ -112,8 +125,8 @@ def _modality_gate(color_fraction: float, filename: str | None) -> dict[str, Any
 def _content_gate(gray: np.ndarray, color_fraction: float = 0.0) -> dict[str, Any]:
     """Reject inputs that cannot be an en-face OCTA scan, before the model sees them.
 
-    Thresholds come from the 39 ROSE-O images plus blurred / darkened / noisy / JPEG / downscaled copies
-    (lag1 0.49-0.96, detail 0.22-1.88, skew 0.89-1.90, extremes <= 0.19) with a wide margin on each side.
+    Limits come from 1,670 real scans (ROSE-O, ROSSA, OCTA-500, OCTAGON) and their darkened, blurred and enlarged copies:
+    lag1 0.37-0.99, detail >= 0.09, extremes <= 0.34, flat <= 0.19. Ten overexposed ROSSA scans fail the skew check.
     Heuristic only: it cannot prove an image is OCTA, it only catches clear non-scans.
     """
     g = gray.astype(np.float64)
@@ -129,10 +142,10 @@ def _content_gate(gray: np.ndarray, color_fraction: float = 0.0) -> dict[str, An
     flat = float((tiles.std(1) < 0.035).mean()) if tiles.size else 1.0
     checks = [
         (lag1 < 0.25, "pixel noise without connected vessel structure"),
-        (detail < 0.10, "no fine vessel detail (smooth gradient or flat image)"),
+        (detail < 0.08, "no fine vessel detail (smooth gradient or flat image)"),
         (extremes > 0.60, "mostly pure black and white pixels (graphic, not a scan)"),
         (skew < 0.20, "vessels are not bright on a dark background (inverted or not an OCTA scan)"),
-        (flat > 0.35, "large flat areas like a photo, drawing or screenshot"),
+        (flat > 0.22, "large flat areas like an OCT cross-section, photo, drawing or screenshot"),
         (color_fraction > 0.30 and flat > 0.15, "a colour photograph or illustration"),
     ]
     reasons = [text for failed, text in checks if failed]
@@ -178,33 +191,39 @@ def _onnx_session(path: str, modified_ns: int, size: int):
     # The file identity invalidates the cache on artifact changes.
     del modified_ns, size
     import onnxruntime as ort
-    session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    options = ort.SessionOptions()
+    # One thread and no arena: the free host has 0.1 CPU and 512 MB, and spinning threads slowed inference 50x under load.
+    options.intra_op_num_threads, options.enable_cpu_mem_arena = 1, False
+    session = ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
     specs = session.get_inputs()
-    if len(specs) != 1 or specs[0].shape != [1, 1, 256, 256] or specs[0].type != "tensor(float)":
+    if len(specs) != 1 or specs[0].shape != [1, 1, NET_SIZE, NET_SIZE] or specs[0].type != "tensor(float)":
         raise OCTAEngineError("onnx_input_contract_mismatch")
     return session, sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _trained_vessel_mask(gray: np.ndarray) -> tuple[np.ndarray, str]:
+class Segmentation(NamedTuple):
+    vessel: np.ndarray  # bool, source dimensions: main vessels and their branches
+    fine_fraction: float | None  # share of the scan covered by all visible vessels, fine capillaries included
+    faz: np.ndarray  # bool, square grid
+    six_mm_probability: float | None
+    other_modality_probability: float | None  # an OCT cross-section rather than an en-face OCTA scan
+    model_hash: str | None
+
+
+def _run_network(gray: np.ndarray) -> tuple[np.ndarray, np.ndarray, str]:
+    """One pass of the ONNX network: probabilities (main vessels, fine vessels, FAZ), probabilities (6 mm scan, not OCTA), model hash."""
     model_path = next((path for path in ONNX_MODEL_PATHS if path.is_file()), None)
     if model_path is None:
         raise OCTAEngineError("onnx_artifact_missing")
     try:
         stat = model_path.stat()
         session, model_hash = _onnx_session(str(model_path), stat.st_mtime_ns, stat.st_size)
-        # Training uses L images, bilinear resize and float32 / 255, without
-        # mean/std normalization. Quantize 16-bit input once to this contract.
-        image = Image.fromarray(np.uint8(np.rint(np.clip(gray, 0, 1) * 255)))
-        resized = image.resize((256, 256), Image.Resampling.BILINEAR)
-        tensor = np.asarray(resized, dtype=np.float32)[None, None, :, :] / 255.0
-        logits = np.asarray(session.run(None, {session.get_inputs()[0].name: tensor})[0])
-        if logits.shape != (1, 1, 256, 256) or not np.isfinite(logits).all():
+        # Same as training: 8-bit L, bilinear resize, float32 / 255. Contrast normalisation is inside the graph.
+        tensor = np.float32(_square_grid(gray, NET_SIZE))[None, None]
+        logits, scan_logit = (np.asarray(v) for v in session.run(None, {session.get_inputs()[0].name: tensor}))
+        if logits.shape != (1, 3, NET_SIZE, NET_SIZE) or scan_logit.shape != (1, 2) or not (np.isfinite(logits).all() and np.isfinite(scan_logit).all()):
             raise OCTAEngineError("onnx_output_contract_mismatch")
-        probability = 1.0 / (1.0 + np.exp(-np.clip(logits[0, 0], -80, 80)))
-        mask = Image.fromarray(np.uint8(probability > ONNX_THRESHOLD) * 255).resize(
-            (gray.shape[1], gray.shape[0]), Image.Resampling.NEAREST,
-        )
-        return np.asarray(mask) > 0, model_hash
+        return _sigmoid(logits[0]), _sigmoid(scan_logit[0]), model_hash
     except OCTAEngineError:
         raise
     except ImportError as exc:
@@ -212,6 +231,16 @@ def _trained_vessel_mask(gray: np.ndarray) -> tuple[np.ndarray, str]:
     except Exception as exc:
         # Runtime exceptions may contain local paths; expose only a safe code.
         raise OCTAEngineError("onnx_load_or_inference_failed") from exc
+
+
+def _trained_segmentation(gray: np.ndarray) -> Segmentation:
+    (vessel, fine, faz), (six_mm, other_modality), model_hash = _run_network(gray)
+    mask = Image.fromarray(np.uint8(vessel > ONNX_THRESHOLD) * 255).resize((gray.shape[1], gray.shape[0]), Image.Resampling.NEAREST)
+    return Segmentation(np.asarray(mask) > 0, float((np.maximum(vessel, fine) > ONNX_THRESHOLD).mean()), _faz_from_network(faz, gray), float(six_mm), float(other_modality), model_hash)
+
+
+def _sigmoid(x: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(x, -80, 80)))
 
 
 def inspect_model_readiness() -> dict[str, Any]:
@@ -282,13 +311,17 @@ def _gray_data_url(gray: np.ndarray) -> str:
     return "data:image/png;base64," + base64.b64encode(encoded.getvalue()).decode("ascii")
 
 
-# FAZ segmentation, tuned on the 30 ROSE-O train images against expert FAZ labels
-# (held-out 9 test images: Dice 0.87, mean area error 0.04 mm2, r 0.92). Assumes a 3x3 mm macular scan.
-FAZ_GRID, FAZ_FOV_MM, FAZ_BLUR_R, FAZ_DARK_FRACTION, FAZ_CENTRE_RADIUS = 304, 3.0, 2, 0.40, 0.15
+# FAZ: network probability blended with how dark the smoothed scan is. Every constant was chosen on 37 validation images
+# (Dice 0.778 for darkness alone, 0.817 network alone, 0.847 blended), never on the test images.
+FAZ_GRID, FAZ_BLUR_R, FAZ_DARK_FRACTION = 304, 2, 0.40
+FAZ_NET_WEIGHT, FAZ_DARK_SLOPE = 0.35, 15.0
+FAZ_SEARCH_RADIUS = 0.35  # share of the scan width; 0.15 lost the FAZ when the eye looked slightly to the side
 # Literature reference for the Alzheimer FAZ index (research use, not a validated classifier):
-# control superficial FAZ 0.275 mm2 (O'Bryhim et al., JAMA Ophthalmol 2018, Optovue), SD 0.10 mm2;
-# AD shift = pooled SMD 0.54 (Frontiers in Aging Neuroscience 2022 meta-analysis).
-FAZ_CONTROL_MEAN_MM2, FAZ_CONTROL_SD_MM2, FAZ_AD_SMD = 0.275, 0.10, 0.54
+# healthy superficial FAZ 0.266 +/- 0.097 mm2, 70 eyes, Optovue (Samara et al., Retina 2015;35:2188-95);
+# AD shift = pooled SMD 0.33, p = 0.06, 36 studies (Mathew et al., Alzheimers Dement (Amst) 2025, dad2.70132). It replaces
+# 0.54 from a 2022 meta-analysis whose authors report publication bias for this very comparison (fnagi.2022.860759).
+# Keep in step with features/clinical-console/alzheimer-risk.ts.
+FAZ_CONTROL_MEAN_MM2, FAZ_CONTROL_SD_MM2, FAZ_AD_SMD = 0.266, 0.097, 0.33
 
 
 def _box_blur(g: np.ndarray, r: int) -> np.ndarray:
@@ -297,8 +330,45 @@ def _box_blur(g: np.ndarray, r: int) -> np.ndarray:
     return (s[n:, n:] - s[:-n, n:] - s[n:, :-n] + s[:-n, :-n]) / (n * n)
 
 
-def _faz_grid(gray: np.ndarray) -> np.ndarray:
-    return np.asarray(Image.fromarray((np.clip(gray, 0, 1) * 255).astype(np.uint8)).resize((FAZ_GRID, FAZ_GRID), Image.Resampling.BILINEAR), dtype=np.float64) / 255.0
+def _square_grid(gray: np.ndarray, size: int) -> np.ndarray:
+    return np.asarray(Image.fromarray(np.uint8(np.rint(np.clip(gray, 0, 1) * 255))).resize((size, size), Image.Resampling.BILINEAR), dtype=np.float64) / 255.0
+
+
+def _near_centre(size: int, radius: float) -> np.ndarray:
+    yy, xx = np.ogrid[:size, :size]
+    return (yy - size / 2) ** 2 + (xx - size / 2) ** 2 <= (radius * size) ** 2
+
+
+def _darkness(gray: np.ndarray) -> np.ndarray:
+    """Smoothed brightness divided by the scan median, on the FAZ grid; about 0.1-0.4 inside the FAZ."""
+    smooth = _box_blur(_square_grid(gray, FAZ_GRID), FAZ_BLUR_R)
+    return smooth / max(float(np.median(smooth)), 1e-6)
+
+
+def _grow(allowed: np.ndarray, seed: tuple[int, int]) -> np.ndarray:
+    """The 4-connected region of `allowed` that contains `seed`."""
+    region = np.zeros_like(allowed)
+    region[seed] = allowed[seed]
+    while True:
+        grown = region.copy()
+        grown[1:] |= region[:-1]; grown[:-1] |= region[1:]; grown[:, 1:] |= region[:, :-1]; grown[:, :-1] |= region[:, 1:]
+        grown &= allowed
+        if (grown == region).all():
+            return region
+        region = grown
+
+
+def _faz_from_network(probability: np.ndarray, gray: np.ndarray) -> np.ndarray:
+    """One connected FAZ without holes, grown from the pixel the network finds most FAZ-like."""
+    size = len(probability)
+    ratio = np.asarray(Image.fromarray(np.float32(_darkness(gray))).resize((size, size), Image.Resampling.BILINEAR), dtype=np.float64)
+    evidence = FAZ_NET_WEIGHT * probability + (1 - FAZ_NET_WEIGHT) * _sigmoid(FAZ_DARK_SLOPE * (FAZ_DARK_FRACTION - ratio))
+    allowed = _box_blur(evidence, 1) > 0.5
+    seed = np.unravel_index(np.argmax(np.where(allowed & _near_centre(size, FAZ_SEARCH_RADIUS), probability, 0.0)), probability.shape)
+    if probability[seed] <= 0.5:
+        return np.zeros((size, size), bool)
+    region = _grow(allowed, seed)
+    return ~_grow(np.pad(~region, 1, constant_values=True), (0, 0))[1:-1, 1:-1]
 
 
 def _perfusion_density(g: np.ndarray, faz: np.ndarray) -> float | None:
@@ -311,24 +381,10 @@ def _perfusion_density(g: np.ndarray, faz: np.ndarray) -> float | None:
 
 
 def _faz_mask(gray: np.ndarray) -> np.ndarray:
-    """Foveal avascular zone on a FAZ_GRID x FAZ_GRID grid: the dark region grown from the darkest central point."""
-    g = _faz_grid(gray)
-    smooth = _box_blur(g, FAZ_BLUR_R)
-    dark = smooth < FAZ_DARK_FRACTION * np.median(smooth)
-    yy, xx = np.ogrid[:FAZ_GRID, :FAZ_GRID]
-    centre = (yy - FAZ_GRID / 2) ** 2 + (xx - FAZ_GRID / 2) ** 2 <= (FAZ_CENTRE_RADIUS * FAZ_GRID) ** 2
-    sy, sx = np.unravel_index(np.argmin(np.where(centre, smooth, np.inf)), smooth.shape)
-    region = np.zeros_like(dark)
-    if not dark[sy, sx]:
-        return region
-    region[sy, sx] = True
-    while True:  # 4-connected flood fill restricted to dark pixels
-        grown = region.copy()
-        grown[1:] |= region[:-1]; grown[:-1] |= region[1:]; grown[:, 1:] |= region[:, :-1]; grown[:, :-1] |= region[:, 1:]
-        grown &= dark
-        if (grown == region).all():
-            return region
-        region = grown
+    """FAZ of the explicitly selected heuristic engine, on a FAZ_GRID x FAZ_GRID grid: the dark region grown from the darkest central point."""
+    ratio = _darkness(gray)
+    seed = np.unravel_index(np.argmin(np.where(_near_centre(FAZ_GRID, 0.15), ratio, np.inf)), ratio.shape)
+    return _grow(ratio < FAZ_DARK_FRACTION, seed)
 
 
 _MOORE = ((0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1))  # W, NW, N, NE, E, SE, S, SW (clockwise)
@@ -367,35 +423,47 @@ def _alzheimer_faz_index(faz_mm2: float) -> dict[str, Any]:
     return {"score": round(float(score), 3), "band": "low" if score < 0.35 else "moderate" if score < 0.65 else "high", "faz_z": round(z, 2)}
 
 
-def _measure(mask: np.ndarray, engine: str, gray: np.ndarray | None = None) -> dict[str, Any]:
+def _scan_size(requested_mm: float | None, six_mm_probability: float | None) -> dict[str, Any]:
+    """The operator's scan size wins; otherwise the network's 3-or-6 mm guess; otherwise 3 mm is assumed."""
+    if requested_mm is not None:
+        return {"mm": requested_mm, "source": "operator", "confidence": None, "tested": requested_mm in TESTED_SCAN_MM}
+    if six_mm_probability is None:
+        return {"mm": 3.0, "source": "assumed", "confidence": None, "tested": True}
+    six = six_mm_probability > 0.5
+    return {"mm": 6.0 if six else 3.0, "source": "model", "confidence": round(max(six_mm_probability, 1 - six_mm_probability), 3), "tested": True}
+
+
+def _measure(segmentation: Segmentation, engine: str, gray: np.ndarray, scan_mm: float | None = None) -> dict[str, Any]:
+    mask, faz = segmentation.vessel, segmentation.faz
     height, width = mask.shape
-    faz = _faz_mask(gray) if gray is not None else None
-    faz_mm2 = float(faz.sum()) * (FAZ_FOV_MM / FAZ_GRID) ** 2 if faz is not None else None
+    scan = _scan_size(scan_mm, segmentation.six_mm_probability)
+    faz_mm2 = float(faz.mean()) * scan["mm"] ** 2
     # An empty or frame-filling region means the FAZ was not found, so no index is reported.
-    faz_ok = faz_mm2 is not None and 0.02 <= faz_mm2 <= 1.5
+    faz_ok = 0.02 <= faz_mm2 <= 1.5
     index = _alzheimer_faz_index(faz_mm2) if faz_ok else None
-    perfusion = _perfusion_density(_faz_grid(gray), faz) if faz_ok and gray is not None else None
+    perfusion = _perfusion_density(_square_grid(gray, len(faz)), faz) if faz_ok else None
     density = float(mask.mean() * 100)
     central = mask[int(height * 0.35):int(height * 0.65), int(width * 0.35):int(width * 0.65)]
     return {
         "vessel_density": round(density, 2),
+        "fine_vessel_density": round(segmentation.fine_fraction * 100, 2) if segmentation.fine_fraction is not None else None,
         # Legacy transport name: central 30% rectangle non-vessel fraction,
         # not anatomical FAZ area, disease risk or a calibrated perfusion value.
         "faz_risk_proxy": round(float((1.0 - central.mean()) * 100.0), 2),
         "perfusion_density": round(perfusion, 2) if perfusion is not None else None, "mask_coverage": round(density, 2),
-        "faz_area_mm2": round(faz_mm2, 3) if faz_ok else None,
+        "faz_area_mm2": round(faz_mm2, 3) if faz_ok else None, "scan_size": scan,
         "faz_mask_data_url": _mask_data_url(faz) if faz_ok else None,
         "faz_outline_path": _faz_outline(faz) if faz_ok else None,
         "alzheimer_faz_index": index["score"] if index else None,
         "alzheimer_faz_band": index["band"] if index else None,
         "alzheimer_faz_z": index["faz_z"] if index else None,
-        "alzheimer_faz_method": "literature_faz_likelihood_ratio_v1",
+        "alzheimer_faz_method": "literature_faz_likelihood_ratio_v2",
         "mask_data_url": _mask_data_url(mask), "mask_width": width, "mask_height": height,
         "segmentation": {"available": True, "engine": engine, "trained_model_connected": engine == "onnx_vessel_unet"},
     }
 
 
-def analyze_octa(data: bytes, filename: str | None = None, *, mime_type: str | None = None, request_id: str | None = None, expected_format: str | None = None) -> dict[str, Any]:
+def analyze_octa(data: bytes, filename: str | None = None, *, scan_mm: float | None = None, mime_type: str | None = None, request_id: str | None = None, expected_format: str | None = None) -> dict[str, Any]:
     if not isinstance(data, (bytes, bytearray)) or not data:
         raise OCTAInputError("Uploaded file is empty.")
     if len(data) > MAX_BYTES:
@@ -423,7 +491,7 @@ def analyze_octa(data: bytes, filename: str | None = None, *, mime_type: str | N
         "limitations": [
             "Vessel segmentation measurements only; no disease classification or clinical validation.",
             "Central non-vessel fraction is a research proxy. Perfusion density counts pixels above the FAZ noise floor; its absolute value is not comparable with device-reported numbers.",
-            "FAZ area assumes a 3x3 mm macular scan. The Alzheimer FAZ index converts FAZ area with published group averages; it is not a validated classifier, has no measured accuracy, and is not a diagnosis.",
+            "FAZ area depends on the scan size in mm: check it when the model guessed it. The Alzheimer index reference is the superficial plexus. The Alzheimer FAZ index converts FAZ area with published group averages; it is not a validated classifier, has no measured accuracy, and is not a diagnosis.",
             "Modality preflight uses filename terms and simple image statistics, not a validated image classifier; some non-OCTA images may still pass.",
         ],
     }
@@ -441,18 +509,23 @@ def analyze_octa(data: bytes, filename: str | None = None, *, mime_type: str | N
         return result
     engine = os.environ.get("OCTA_SEGMENTATION_ENGINE", "onnx_vessel_unet")
     if engine == "heuristic_research_baseline":
-        mask = _heuristic_vessel_mask(gray)
+        segmentation = Segmentation(_heuristic_vessel_mask(gray), None, _faz_mask(gray), None, None, None)
         result["model_version"] = "heuristic-local-contrast-v1"
     elif engine == "onnx_vessel_unet":
         try:
-            mask, model_hash = _trained_vessel_mask(gray)
+            segmentation = _trained_segmentation(gray)
         except OCTAEngineError as exc:
             result["failure_reason"] = str(exc)
             return result
-        result.update(model_version=f"octa-vessel-unet-sha256:{model_hash}", trained_model_connected=True, threshold=ONNX_THRESHOLD)
-        result["provenance"]["model_sha256"] = model_hash
+        if segmentation.other_modality_probability > 0.5:
+            reason = "Image looks like an OCT cross-section (B-scan), not an en-face OCTA scan."
+            modality_gate.update(status="blocked", reason=reason)
+            result.update(analysis_status="modality_blocked", failure_reason=reason)
+            return result
+        result.update(model_version=f"octa-vessel-unet-sha256:{segmentation.model_hash}", trained_model_connected=True, threshold=ONNX_THRESHOLD)
+        result["provenance"]["model_sha256"] = segmentation.model_hash
     else:
         result["failure_reason"] = "unsupported_segmentation_engine"
         return result
-    result.update(engine=engine, analysis_status="measured", measurements=_measure(mask, engine, gray))
+    result.update(engine=engine, analysis_status="measured", measurements=_measure(segmentation, engine, gray, scan_mm))
     return result

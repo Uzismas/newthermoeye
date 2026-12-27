@@ -101,6 +101,7 @@ jobs:
         run: |
           npm run clinical-format-test
           npm run contract-test
+          npm run ai-backend-test
           npm run state-test
           npm run ui-safety-test
 

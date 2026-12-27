@@ -60,6 +60,10 @@ export function normalizeAnalysis(value: unknown): VisionResult {
     result.segmentationEngine = engine as VisionResult["segmentationEngine"];
     const inRange = (n: unknown, lo: number, hi: number) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi ? n : null;
     result.fazAreaMm2 = inRange(v.fazAreaMm2, 0, 10);
+    result.fineVesselDensity = metric("fineVesselDensity");
+    result.scanSizeMm = inRange(v.scanSizeMm, 2, 15);
+    result.scanSizeSource = result.scanSizeMm !== null && ["operator", "model", "assumed"].includes(String(v.scanSizeSource)) ? v.scanSizeSource as VisionResult["scanSizeSource"] : null;
+    result.scanSizeConfidence = result.scanSizeSource === "model" ? inRange(v.scanSizeConfidence, 0, 1) : null;
     // The index is only meaningful next to the FAZ it was computed from.
     result.alzheimerFazIndex = result.fazAreaMm2 === null ? null : inRange(v.alzheimerFazIndex, 0, 1);
     result.alzheimerFazZ = result.alzheimerFazIndex === null ? null : inRange(v.alzheimerFazZ, -3, 3);
@@ -77,11 +81,12 @@ export const isFazOutlinePath = (v: unknown): v is string => typeof v === "strin
 
 export function normalizeLocalResult(value: unknown): VisionResult {
   const p = record(value), input = record(p.input), quality = record(p.quality), gate = record(p.modality_gate);
-  const m = record(p.measurements), s = record(m.segmentation), provenance = record(p.provenance);
+  const m = record(p.measurements), scan = record(m.scan_size), s = record(m.segmentation), provenance = record(p.provenance);
   return normalizeAnalysis({
     analysisStatus: p.analysis_status === "available" ? "measured" : p.analysis_status,
     engine: p.engine, metricUnit: p.metric_unit,
     vesselDensity: m.vessel_density, fazRisk: m.faz_risk_proxy, perfusion: m.perfusion_density,
+    fineVesselDensity: m.fine_vessel_density, scanSizeMm: scan.mm, scanSizeSource: scan.source, scanSizeConfidence: scan.confidence,
     fazAreaMm2: m.faz_area_mm2, alzheimerFazIndex: m.alzheimer_faz_index, alzheimerFazZ: m.alzheimer_faz_z, fazOutlinePath: m.faz_outline_path,
     qualityScore: quality.quality_score, brightness: quality.brightness, contrast: quality.contrast,
     sharpness: quality.sharpness, artifactScore: quality.artifact_score,

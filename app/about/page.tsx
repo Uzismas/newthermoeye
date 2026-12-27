@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { BENCHMARK } from "@/features/clinical-console/model-evaluation";
 import s from "./landing.module.css";
 
 export const metadata: Metadata = {
@@ -16,12 +17,14 @@ const steps = [
   ["Human review", "A reviewer records a decision; the research PDF unlocks only after approval."],
 ];
 
+const mainVessels = BENCHMARK.vessel.filter((r) => r.dataset !== "ROSE");
+const weighted = (rows: { images: number; dice: number }[]) => (rows.reduce((n, r) => n + r.dice * r.images, 0) / rows.reduce((n, r) => n + r.images, 0)).toFixed(2);
 const evidence = [
-  ["Model task", "Retinal vessel segmentation on OCTA images"],
-  ["Training data", "ROSE-O, a published open OCTA dataset (Zenodo 12775880); 30 train / 9 test images"],
-  ["Measured result", "Dice 0.708 on the 9 published test images (segmentation overlap — not diagnostic accuracy)"],
-  ["Disease classifier", "None. Disease risk and confidence are always shown as unavailable"],
-  ["Clinical validation", "Not done. No patient data has been used"],
+  ["Model task", "Outlines retinal vessels and the foveal avascular zone (FAZ), and estimates the scan size, on en-face OCTA images"],
+  ["Training data", `${BENCHMARK.trainImages.toLocaleString("en-US")} OCTA images from four published datasets: ROSSA, OCTA-500, OCTAGON and ROSE-O`],
+  ["Measured result", `On ${BENCHMARK.testImages} images kept out of training: Dice ${weighted(mainVessels)} for main vessels and ${weighted(BENCHMARK.faz)} for the FAZ (overlap with expert drawings, not diagnostic accuracy)`],
+  ["Disease classifier", "None. The console shows an estimate from age and FAZ based on published averages, with its uncertainty; it is not a diagnosis"],
+  ["Clinical validation", "Not done. Only published, de-identified datasets were used"],
 ];
 
 export default function Home() {
@@ -131,7 +134,7 @@ export default function Home() {
         <div className={s.wrap}>
           <p><strong>Eyezheimer</strong> (Thermoeye platform) — research prototype for education and competition use.</p>
           <p>Not a medical device. Not clinically validated. Does not diagnose Alzheimer&apos;s disease, MCI, or any other condition.</p>
-          <p>Dataset: ROSE-O, Zenodo record 12775880.</p>
+          <p>Datasets: ROSE-O (Ma et al., IEEE TMI 2021), OCTA-500 (Li et al., Medical Image Analysis 2024), ROSSA (Ning et al., ICASSP 2024), OCTAGON (Díaz et al., PLOS ONE 2019, CC BY-NC 4.0), OCTDL (Kulyabin et al., Scientific Data 2024).</p>
         </div>
       </footer>
     </div>

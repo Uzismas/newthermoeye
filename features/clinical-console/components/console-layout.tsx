@@ -6,6 +6,7 @@ import { BarChart3, Database, FileText, Gauge, LayoutDashboard, ListChecks, Flas
 import { clinicalModelVersion } from "../clinical-analysis";
 import { navigationItems } from "../mock-data";
 import type { SessionUser, ViewId } from "../types";
+import { AiStatusPill, type AiStatus } from "./ai-status";
 
 const navIcons: Record<ViewId, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -22,10 +23,12 @@ const navIcons: Record<ViewId, LucideIcon> = {
 };
 
 export function Sidebar({
+  aiStatus,
   activeView,
   activeSubview,
   onSubviewClick,
 }: {
+  aiStatus: AiStatus;
   activeView: ViewId;
   activeSubview?: string;
   onSubviewClick?: (subview: string) => void;
@@ -134,9 +137,9 @@ export function Sidebar({
 
       <div className="pilot-status" aria-label="Pilot environment status">
         <p>AI Model Status</p>
-        <span><i className="status-dot" />Research only</span>
+        <AiStatusPill status={aiStatus} />
         <small>{clinicalModelVersion}</small>
-        <small>ONNX vessel U-Net · segmentation only · not clinically validated</small>
+        <small>Research only · vessel and FAZ measurement · not clinically validated</small>
       </div>
 
       <Link className="help-link" href="/about">About &amp; help</Link>

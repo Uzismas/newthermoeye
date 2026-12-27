@@ -75,11 +75,17 @@ export type VisionResult = {
   evidence: string[];
   vesselDensity: number | null;
   fazRisk: number | null;
+  /** All visible vessels including fine capillaries, percent of the scan. vesselDensity counts main vessels and branches. */
+  fineVesselDensity?: number | null;
   perfusion: number | null;
   qualityScore: number | null;
   differentials: { kind: DiseaseKind; label: string; score: number; evidence: string[] }[];
   segmentationMaskDataUrl?: string;
-  /** FAZ area in mm2 (3x3 mm scan assumed) and the literature-based Alzheimer FAZ index (0-1). Not a validated classifier. */
+  /** Scan width in mm, and who said so: the operator, the model's 3-or-6 mm estimate, or an assumption. FAZ mm2 depends on it. */
+  scanSizeMm?: number | null;
+  scanSizeSource?: "operator" | "model" | "assumed" | null;
+  scanSizeConfidence?: number | null;
+  /** FAZ area in mm2 and the literature-based Alzheimer FAZ index (0-1). Not a validated classifier. */
   fazAreaMm2?: number | null;
   alzheimerFazIndex?: number | null;
   alzheimerFazZ?: number | null;

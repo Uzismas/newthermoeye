@@ -65,12 +65,14 @@ for (const html of [render(InsightsView, {}), render(GovernanceView, { auditEven
 }
 // Data Insights: aggregates come from the 9 real test scans and are labelled as literature-based estimates.
 const insights = render(InsightsView, {});
-assert.match(insights, /1 \/ 6 \/ 2/);
+const benchmark = require("../features/clinical-console/model-benchmark.json");
+const inBand = (band) => benchmark.rose.perImage.filter((image) => image.band === band).length;
+assert.ok(insights.includes(`${inBand("low")} / ${inBand("moderate")} / ${inBand("high")}`), "band counts come from the benchmark file");
 assert.match(insights, /5\.\d%<\/strong>/);
 assert.match(insights, /not a validated classifier/);
 // Model Performance shows only measured segmentation/FAZ results, never a disease accuracy or simulated numbers.
 const perf = render(PerformanceView, {});
-assert.match(perf, /Pixel AUC<\/span><strong>0\.908/);
+for (const row of [...benchmark.vessel, ...benchmark.faz]) assert.ok(perf.includes(row.dice.toFixed(3)) && perf.includes(row.oldDice.toFixed(3)), `${row.dataset}: new and previous scores are both shown`);
 assert.match(perf, /Real data/);
 assert.match(perf, /not Alzheimer diagnosis accuracy/);
 assert.doesNotMatch(perf, /Disease AUC|Simulated|28,541|3,214/);

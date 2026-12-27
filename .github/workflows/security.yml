@@ -45,9 +45,8 @@ jobs:
         uses: trufflesecurity/trufflehog@main
         with:
           path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
-          extra_args: --debug --only-verified
+          # No base/head: the action then picks the pushed commits, the PR range, or full history on schedule.
+          extra_args: --only-verified
 
   codeql-analysis:
     name: CodeQL Analysis

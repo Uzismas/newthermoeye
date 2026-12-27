@@ -7,11 +7,17 @@ indeterminate/null.
 
 ## Web Preview
 
-The static preview is deployed from `web/` with GitHub Pages:
-
-https://uzismas.github.io/thermoeye/
+Live research demo: https://teng1.vercel.app (the AI backend sleeps when idle; the console wakes it, up to a minute).
 
 The Next.js application source lives in `app/` and `features/clinical-console/`.
+
+## What changed in December 2026
+
+- One new network for vessels, FAZ, scan size (3 or 6 mm) and "is this an OCTA scan?", trained on four published datasets
+  and scored on held-out images: `features/clinical-console/model-benchmark.json`, written by `scripts/evaluate_benchmark.py`.
+- Results, sources and roadmap (Thai): `docs/PLAN_2026-12-27_TH.md`.
+- The console wakes the AI backend when it opens and waits through 429/503 instead of failing.
+- Medical reference values now come from the strongest published evidence; every reference shows its evidence level.
 
 ## What changed in November 2026
 
@@ -51,9 +57,8 @@ npm run build
 
 See [docs/ANALYSIS_CONTRACT.md](docs/ANALYSIS_CONTRACT.md) for the canonical
 field contract and [docs/ENGINEERING_REPORT.md](docs/ENGINEERING_REPORT.md) for
-the verified flow, test commands, example response, and limitations. The
-static `web/` preview and older research reference assets are archival/demo
-materials; the live implementation is the Next.js app.
+the verified flow, test commands, example response, and limitations. Older
+research reference assets are archival; the live implementation is the Next.js app.
 
 For a shareable explanation of the end-to-end workflow, gates, outputs, and
 production-readiness requirements, see
