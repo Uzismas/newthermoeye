@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const caseId = typeof payload?.caseId === "string" ? payload.caseId : "";
   if (!isSafeCaseId(caseId)) return apiError("BAD_REQUEST", "Case id is invalid.", 400);
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
   const caseRecord = state.cases.find((item) => item.id === caseId);
   if (!caseRecord) return apiError("NOT_FOUND", "Case was not found.", 404);
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   let report;
   try { report = buildInsightsPdf({ caseRecord, imageDataUrl }); }
   catch (error) { return apiError("BAD_REQUEST", error instanceof Error ? error.message : "Report generation failed.", 422); }
-  addAudit(`Insights PDF downloaded for ${caseId}${imageDataUrl ? " with uploaded scan" : ""}`);
+  await addAudit(state, `Insights PDF downloaded for ${caseId}${imageDataUrl ? " with uploaded scan" : ""}`);
 
   return new NextResponse(report.bytes, {
     status: 200,

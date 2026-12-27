@@ -337,7 +337,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
       form.append("caseRecord", JSON.stringify(caseRecord));
       form.append("persistApprovedDemo", "true");
       form.append("source", sourceFile, sourceFile.name);
-      const result = await fetchJson<{ status: string; caseRecord: CaseRecord; auditEvents: AuditEvent[]; label: string; storage?: { durable?: boolean } }>("/api/uploads/queue", {
+      const result = await fetchJson<{ status: string; caseRecord: CaseRecord; auditEvents: AuditEvent[]; label: string }>("/api/uploads/queue", {
         method: "POST",
         body: form,
       });
@@ -349,7 +349,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
       setReviewState((current) => ({ ...current, [savedCase.id]: defaultCaseReview(savedCase, sessionUser?.name) }));
       setUploadLabel(result.label);
       setAuditEvents(result.auditEvents);
-      setActionNotice(result.storage?.durable ? "Approved demo result saved in private local storage." : "Research result saved in temporary server memory.");
+      setActionNotice(`${result.label}.`);
       if (!options?.stay) navigate("analysis");
     } catch (error) {
       setActionError(getErrorMessage(error));
@@ -669,7 +669,7 @@ function SettingsView() {
           <p className="eyebrow">Workspace settings</p>
           <h1 id="settings-title">Settings</h1>
         </div>
-        <p className="section-note">Research prototype settings and temporary session storage.</p>
+        <p className="section-note">Research prototype settings and case storage.</p>
       </div>
 
       <div className="settings-grid">
@@ -684,7 +684,7 @@ function SettingsView() {
           <div className="settings-list">
             <span><strong>Hospital</strong><em>Bangkok Neurology Hospital</em></span>
             <span><strong>Region</strong><em>Thailand pilot</em></span>
-            <span><strong>Retention</strong><em>Temporary server memory; reset on restart</em></span>
+            <span><strong>Retention</strong><em>Until deleted when shared storage is connected; otherwise until the server restarts</em></span>
           </div>
         </section>
 

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The login page offers the public demo password only while it works; a custom one never reaches the browser.
+  env: { NEXT_PUBLIC_DEMO_PASSWORD: (process.env.THERMOEYE_DEMO_PASSWORD ?? "pilot-access") === "pilot-access" ? "pilot-access" : "" },
   async headers() {
     return [
       {

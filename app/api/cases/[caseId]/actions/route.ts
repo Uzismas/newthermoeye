@@ -21,7 +21,7 @@ export async function POST(request: Request, context: Context) {
   const { caseId } = await context.params;
   if (!isSafeCaseId(caseId)) return apiError("BAD_REQUEST", "Case id is invalid.", 400);
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
   if (!state.cases.some((item) => item.id === caseId)) return apiError("NOT_FOUND", "Case was not found.", 404);
 
   const body = (await request.json().catch(() => null)) as { action?: unknown } | null;
@@ -37,7 +37,7 @@ export async function POST(request: Request, context: Context) {
       delete state.reviews[caseId];
       delete state.actionStates[caseId];
     }
-    addAudit(`Scan ${caseId} deleted by ${state.sessionUser.name}`);
+    await addAudit(state, `Scan ${caseId} deleted by ${state.sessionUser.name}`, caseId);
   } else {
     const current = state.actionStates[caseId] ?? {};
     const next: CaseActionState = {
@@ -55,10 +55,12 @@ export async function POST(request: Request, context: Context) {
         updatedAt: next.updatedAt ?? "Pending",
       };
     }
-    addAudit(
+    await addAudit(
+      state,
       action === "add_to_patient"
         ? `Case ${caseId} added to patient record by ${state.sessionUser.name}`
         : `Second review requested for ${caseId} by ${state.sessionUser.name}`,
+      caseId,
     );
   }
 
