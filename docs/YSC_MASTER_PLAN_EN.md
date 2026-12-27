@@ -62,7 +62,7 @@ Paths below are relative to the workspace unless explicitly absolute.
 | `docs/ENGINEERING_REPORT.md` | Previously recorded checks and known limitations; rerun relevant checks before making new claims. |
 | `backend/models/octa/model_card.json` | Actual artifact scope, hash, and recorded metrics. |
 | `backend/app/octa_pipeline.py` | Actual preprocessing, gates, inference, and measurements. |
-| `backend/train/train_octa_segmentation.py` | Current training, loss, and split implementation. |
+| `backend/train/train_octa_multi.py` | Current training, loss, and split implementation. |
 | `backend/train/prepare_rose_o_metadata.py` | Origin and limitations of image-derived identifiers. |
 | `backend/train/DATASET_REVIEW_TH.md` | Existing dataset notes; underlying permissions still need documentary evidence. |
 | `features/clinical-console/server/` | Current storage, signature, and report behavior. |
@@ -724,7 +724,7 @@ From `D:\Themoeye\project\teng1\backend`:
 
 ```powershell
 .\.venv\Scripts\python.exe train\preflight_octa.py --data-dir train\data\octa
-.\.venv\Scripts\python.exe train\smoke_octa_pipeline.py
+.\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
 ```
 
 Add targeted tests for persistence, private asset serving, Unicode PDF, launch/recovery, benchmark instrumentation, and future approved classifier contracts as their phases are implemented. Do not assume the existing tests cover newly introduced behavior.
