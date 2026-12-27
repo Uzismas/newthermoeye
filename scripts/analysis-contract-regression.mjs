@@ -26,7 +26,7 @@ assert.equal(normalized.qualityScore, 82);
 assert.equal(normalized.trainedModelConnected, true);
 assert.equal(normalized.modalityGateStatus, "passed_with_color_warning");
 assert.deepEqual(normalizeAnalysis(normalized), normalized, "normalization must be idempotent");
-const c = createCaseFromClinicalInput({ age: 68, sex: "F", caseCode: "TE-CONTRACT-1", scanType: "OCTA", metrics: metricsFromAnalysis(normalized) });
+const c = createCaseFromClinicalInput({ age: 68, eye: "OD", sex: "F", caseCode: "TE-CONTRACT-1", scanType: "OCTA", metrics: metricsFromAnalysis(normalized) });
 assert.equal(c.analysisMetrics.vesselDensity, 16);
 assert.equal(c.analysisMetrics.fazRiskProxy, 38);
 assert.equal(c.analysisMetrics.perfusionDensityProxy, null);

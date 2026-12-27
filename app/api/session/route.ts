@@ -34,17 +34,9 @@ export async function POST(request: Request) {
     return apiError("BAD_REQUEST", "Email and password are required.", 400);
   }
 
-  const credentials = [
-    {
-      email: process.env.THERMOEYE_DEMO_EMAIL ?? "doctor@thermoeye.demo",
-      password: process.env.THERMOEYE_DEMO_PASSWORD ?? "pilot-access",
-    },
-    { email: "doctor@hospital.th", password: "demo" },
-  ];
-  const requestedEmail = body.email.trim().toLowerCase();
-  const hasValidCredential = credentials.some(
-    (credential) => requestedEmail === credential.email && body.password === credential.password,
-  );
+  const email = process.env.THERMOEYE_DEMO_EMAIL ?? "doctor@thermoeye.demo";
+  const password = process.env.THERMOEYE_DEMO_PASSWORD ?? "pilot-access";
+  const hasValidCredential = body.email.trim().toLowerCase() === email.toLowerCase() && body.password === password;
 
   if (!hasValidCredential) {
     return apiError("UNAUTHORIZED", "Invalid clinical console credentials.", 401);

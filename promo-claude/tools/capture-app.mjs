@@ -115,7 +115,7 @@ try {
   // Set a de-identified demo case code.
   await page.evaluate(`
     (() => {
-      const code = document.querySelector("[name='caseCode']");
+      document.querySelector("[name='eye']").value = "OD"; const code = document.querySelector("[name='caseCode']");
       if (code) code.value = "TE-DEMO-024";
       return true;
     })()

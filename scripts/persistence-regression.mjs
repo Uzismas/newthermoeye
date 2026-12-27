@@ -23,7 +23,7 @@ const analysis = normalizeAnalysis({
   qualityStatus: "passed", modalityGateStatus: "passed", fileHash: sourceHash,
   modelVersion: "phase3-test", modelTask: "vessel_segmentation", preprocessingVersion: "phase3-test",
 });
-const caseRecord = createCaseFromClinicalInput({ age: 68, caseCode: "TE-P3-APPROVED", scanType: "OCTA macula", sex: "F", metrics: metricsFromAnalysis(analysis) });
+const caseRecord = createCaseFromClinicalInput({ age: 68, eye: "OD", caseCode: "TE-P3-APPROVED", scanType: "OCTA macula", sex: "F", metrics: metricsFromAnalysis(analysis) });
 caseRecord.analysisReceipt = signAnalysis(analysis);
 
 const first = persistence.persistApprovedCase({ caseRecord, source, sourceMime: "image/png", mask, maskMime: "image/png", auditEvents: [], existing: null });

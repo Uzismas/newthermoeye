@@ -1,4 +1,5 @@
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+// Vercel refuses request bodies over 4.5 MB, and saving a case sends the scan plus its preview and mask.
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 // Token boundaries avoid rejecting 'surface' or 'interface' exports.
 export const NON_OCT_FILENAME = /(?:^|[^a-z])(acne|skin|face|portrait|selfie|person|people|fundus)(?:[^a-z]|$)/i;
 

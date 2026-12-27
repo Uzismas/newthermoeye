@@ -44,7 +44,7 @@ try {
   // Try the form submit path the component actually wires up
   const result = await page.evaluate(`
     (async () => {
-      const btn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Queue secure screening"));
+      document.querySelector("[name='eye']").value = "OD"; const btn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Queue secure screening"));
       btn.click();
       await new Promise((r) => setTimeout(r, 2500));
       return JSON.stringify({

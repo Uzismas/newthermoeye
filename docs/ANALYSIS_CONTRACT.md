@@ -73,7 +73,7 @@ null displays `N/A`.
 
 Provenance strings are accepted only as nonempty strings and truncated to 600
 characters. They document execution, not medical validation. Failure envelopes
-carry an error and request ID: malformed request 400, >8 MB 413, unsupported or
+carry an error and request ID: malformed request 400, >4 MB 413, unsupported or
 mismatched signature/MIME 415, decoder/explicit filename rejection 422. Local
 backend failure returns HTTP 200 with unavailable analysis and null values.
 Direct Python gate blocks return structured HTTP 200 with null measurements.
