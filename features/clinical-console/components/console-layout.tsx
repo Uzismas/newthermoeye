@@ -149,7 +149,6 @@ export function Sidebar({
 
 export function Topbar({
   onNavigate,
-  onAuditExport,
   user,
   onLogout,
   demo,
@@ -158,7 +157,6 @@ export function Topbar({
   demo: boolean;
   onToggleDemo: () => void;
   onNavigate: (viewId: ViewId) => void;
-  onAuditExport: () => void;
   user: SessionUser;
   onLogout: () => void;
 }) {
@@ -166,18 +164,6 @@ export function Topbar({
     <header className="topbar">
       <div className="topbar-actions">
         <div className="topbar-context">
-          <button className="icon-button notification-button" type="button" aria-label="Notifications">
-            <span aria-hidden="true" />
-          </button>
-          <label className="hospital-picker">
-            <span className="visually-hidden">Hospital</span>
-            <select aria-label="Select hospital tenant" defaultValue="Bangkok Neurology Hospital">
-              <option>Bangkok Neurology Hospital</option>
-              <option>All Partner Hospitals</option>
-              <option>Chiang Mai Memory Hospital</option>
-              <option>Bangkok International Hospital</option>
-            </select>
-          </label>
           <div className="user-chip" role="group" aria-label="Signed in user">
             <span className="avatar" aria-hidden="true">{user.name.slice(0, 1)}</span>
             <strong>{user.name}</strong>
@@ -190,8 +176,8 @@ export function Topbar({
           <button className={`ghost-button compact-action demo-toggle ${demo ? "on" : ""}`} type="button" aria-pressed={demo} onClick={onToggleDemo}>
             Demo data: {demo ? "On" : "Off"}
           </button>
-          <button className="ghost-button compact-action" type="button" onClick={onAuditExport}>
-            Export audit
+          <button className="ghost-button compact-action" type="button" onClick={() => onNavigate("governance")}>
+            View audit
           </button>
           <button className="primary-button compact-action" type="button" onClick={() => onNavigate("cases")}>
             New scan

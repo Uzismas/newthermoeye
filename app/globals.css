@@ -884,29 +884,6 @@ textarea:focus-visible {
   background: var(--surface);
 }
 
-.notification-button span {
-  position: relative;
-  width: 14px;
-  height: 16px;
-  border: 1.8px solid currentColor;
-  border-radius: 8px 8px 5px 5px;
-}
-
-.notification-button span::before {
-  content: "";
-  position: absolute;
-  right: -5px;
-  top: -5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--red);
-}
-
-.hospital-picker select {
-  width: 260px;
-}
-
 .user-chip {
   min-height: 38px;
   display: grid;
@@ -3821,8 +3798,6 @@ dd {
   }
 
   .topbar-actions,
-  .hospital-picker,
-  .hospital-picker select,
   .user-chip,
   .topbar-actions button {
     width: 100%;
@@ -4144,8 +4119,7 @@ dd {
 
   .topbar-actions {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-    grid-template-rows: auto auto;
+    grid-template-columns: 44px minmax(0, 1fr);
     gap: 7px;
   }
 
@@ -4154,35 +4128,12 @@ dd {
   }
 
   .topbar-commands {
-    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(76px, 0.8fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
 
-  .topbar-actions .notification-button {
-    grid-column: 1;
-    grid-row: 1;
-    width: 44px;
-  }
-
-  .topbar-actions .hospital-picker {
-    grid-column: 2;
-    grid-row: 1;
-    width: auto;
-    min-width: 0;
-  }
-
-  .topbar-actions .hospital-picker select {
-    width: 100%;
-    min-height: 44px;
-    padding-inline: 9px 26px;
-    font-size: 0.8rem;
-  }
-
   .topbar-actions .user-chip {
-    grid-column: 3;
-    grid-row: 1;
     width: 44px;
     min-height: 44px;
     grid-template-columns: 28px;
@@ -4646,7 +4597,6 @@ h1, h2, h3 { text-wrap: balance; }
 /* Touch: every control is at least 44px, on phones, iPads in either orientation, and touch laptops. */
 @media (pointer: coarse), (max-width: 1024px) {
   select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea { min-height: 44px; font-size: max(16px, 1rem); }
-  .hospital-picker select { min-height: 44px; }
   .task-filter, .tab-strip button, .case-select-button, .link-button, .text-button, .help-link, .compact-action { min-height: 44px; }
   .side-nav .brand { min-height: 44px; align-items: center; }
   .subnav-list button { min-height: 44px; }
@@ -4686,10 +4636,6 @@ h1, h2, h3 { text-wrap: balance; }
 .report-section > dl > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); min-width: 0; }
 .report-section > dl dt { color: var(--muted); font-size: 0.8rem; margin: 0 0 2px; }
 .report-section > dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
-
-/* Hospital picker should show its full name. */
-.hospital-picker select { min-width: 230px; text-overflow: ellipsis; }
-@media (max-width: 700px) { .hospital-picker select { min-width: 0; } }
 
 /* Lucide icons inherit the nav item colour; the wrapper keeps the existing tile. */
 .nav-icon-wrap svg { display: block; flex-shrink: 0; }

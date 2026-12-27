@@ -371,19 +371,6 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
     navigate("dashboard");
   }
 
-  async function exportAudit() {
-    setActionError("");
-
-    try {
-      const result = await postAudit("Audit export requested by pilot administrator");
-      setAuditEvents(result.auditEvents);
-    } catch (error) {
-      setActionError(getErrorMessage(error));
-    }
-
-    navigate("governance");
-  }
-
   return (
     <div className="app-shell">
       <Sidebar
@@ -401,7 +388,6 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
           onNavigate={navigate}
           user={sessionUser}
           onLogout={logout}
-          onAuditExport={exportAudit}
           demo={demo}
           onToggleDemo={toggleDemo}
         />
