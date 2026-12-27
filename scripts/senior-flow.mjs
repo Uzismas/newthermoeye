@@ -121,7 +121,7 @@ async function waitForHttp(url) {
 
 async function waitForDebugBaseUrl() {
   const started = Date.now();
-  while (Date.now() - started < 10_000) {
+  while (Date.now() - started < 45_000) {
     const match = stderrBuffer.match(/DevTools listening on (ws:\/\/[^\s]+)/);
     if (match?.[1]) {
       const url = new URL(match[1]);

@@ -271,6 +271,27 @@ class OCTAEngineTests(unittest.TestCase):
         self.assertEqual(result["classification"]["label"], "indeterminate")
         self.assertIsNone(result["classification"]["confidence"])
 
+    def test_wide_scans_are_read_in_six_mm_windows_and_stitched(self):
+        windows = []
+        def run(_outputs, feeds):
+            window = feeds["image"][0, 0]
+            windows.append(window)
+            logits = np.stack([np.where(window > 0.5, 9.0, -9.0), np.full_like(window, -9.0), np.full_like(window, -9.0)])[None]
+            return [logits, np.array([[4.0, -4.0]], dtype=np.float32)]
+        fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="image")], run=run)
+        gray = np.full((768, 768), 0.1); gray[::16] = 0.9; gray[400:, 500:520] = 0.9
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact = Path(tmp) / "model.onnx"; artifact.touch()
+            with patch.object(pipeline, "ONNX_MODEL_PATHS", (artifact,)), patch.object(pipeline, "_onnx_session", return_value=(fake, "a" * 64)):
+                for scan_mm, passes in ((None, 1), (6.0, 1), (12.0, 1 + 4), (24.0, 1 + 16)):
+                    windows.clear()
+                    masks, _, _ = pipeline._run_network(gray, scan_mm)
+                    self.assertEqual(len(windows), passes, scan_mm)
+                    self.assertTrue(all(w.shape == (384, 384) for w in windows))
+                    if scan_mm == 12.0:
+                        self.assertTrue(((masks[0] > 0.5) == (gray > 0.5)).all(), "every pixel comes back in its own place")
+        self.assertEqual(pipeline._window_starts(512).tolist(), [0, 128])
+
     def test_input_contract_is_checked(self):
         fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(shape=[1, 1, 256, 256], type="tensor(float)")])
         with patch.dict(sys.modules, {"onnxruntime": SimpleNamespace(InferenceSession=lambda *a, **kw: fake, SessionOptions=SimpleNamespace)}):

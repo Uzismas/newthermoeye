@@ -125,8 +125,8 @@ export function CasesView({
                 <option value="3">3 × 3 mm</option>
                 <option value="4.5">4.5 × 4.5 mm (untested)</option>
                 <option value="6">6 × 6 mm</option>
-                <option value="8">8 × 8 mm (untested)</option>
-                <option value="12">12 × 12 mm (untested)</option>
+                <option value="8">8 × 8 mm (FAZ untested)</option>
+                <option value="12">12 × 12 mm (FAZ untested)</option>
               </select>
             </label>
             <p id="scan-size-help" className="consent-note">FAZ area in mm² depends on this. Choose the size printed by the OCTA device if you know it.</p>

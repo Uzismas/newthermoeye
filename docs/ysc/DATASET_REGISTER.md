@@ -50,6 +50,8 @@ Weight = how much a label counts in training. Only datasets with a peer-reviewed
 | DR-6 | OCTA-500, en-face 3 mm and 6 mm | Li et al., Medical Image Analysis 2024;93:103092 | 500 (320 train, 30 val, 150 test) | People | 1.0 | CC BY 4.0 on IEEE DataPort; copy taken from the FRNet repository | ieee-dataport.org/open-access/octa-500 |
 | DR-7 | OCTAGON 2.0 | Díaz et al., PLOS ONE 2019;14(2):e0212364 | 213 (120 train, 32 val, 61 test), split by person | One or two clinicians | 1.0 | CC BY-NC 4.0: no commercial use | zenodo.org/records/24341401, md5 74120752a8c08eb1b0e9f0ac94440613 |
 | DR-8 | OCTDL (OCT cross-sections) | Kulyabin et al., Scientific Data 2024 | 2,064, split by patient, only as "not OCTA" | Clinicians (disease labels not used) | - | CC BY 4.0 | zenodo.org/records/10839556, sha256 637a72ff3319645aac30408d4d838189337ac0b8b0f9faabf7c8156d271f46f7 |
+| DR-9 | Kermany OCT test set | Kermany et al., Cell 2018 | 1,000, external test of the phase 4 experiment only | Clinicians | - | CC BY 4.0 | data.mendeley.com/datasets/rscbjbr9sj, copy from Hugging Face zacharielegault/Kermany2017-OCT |
+| DR-10 | WOIVES v1.0, 24 x 20 mm | Preprint only (arXiv 2609.12574), not peer reviewed | 108 eyes, test only, never trained on | Five junior ophthalmologists with SAM-OCTA, reviewed by two seniors | - | CC BY 4.0 | zenodo.org/records/21904672 |
 
 Notes:
 - The model trained on OCTAGON inherits its non-commercial condition. Retrain without DR-7 before any commercial use.
