@@ -41,7 +41,7 @@ This document records the actual state of the repository on the Phase 0 baseline
 | Researcher review step | Working | Note entry + approval before report |
 | Research PDF generation | Working with known limitation | Thai/Unicode notes broken in PDF (Phase 5 blocker) |
 | Case storage | In-memory only | Cases lost on browser refresh or server restart (Phase 3 blocker) |
-| External provider code path | Present — default-off | `app/api/analyze/route.ts`: `externalReceipt()` transmits uploaded image bytes to Anthropic Messages API or Google Generative AI API when both `THERMOEYE_ALLOW_EXTERNAL_VISION=true` (server env) AND `allowExternal=true` (per-upload form field). Returns `unavailableAnalysis()` regardless of response. Must remain disabled during competition demo. |
+| External provider code path | Removed 2026-12-27 | Uploaded images go only to the configured analysis service. |
 | Hospital multi-tenancy / PACS | NOT IMPLEMENTED | Described in stale `MVP_BACKEND_PLAN.md`; that plan is superseded |
 
 ---
@@ -84,7 +84,7 @@ Phase 5 blocker: Thai/Unicode characters in researcher review notes do not rende
 
 Demo security requirement — session token: `features/clinical-console/server/store.ts` contains a prototype default session token that grants clinical console access to any request carrying it. The default value is active unless the `THERMOEYE_SESSION_TOKEN` environment variable is set to a different value. Before demo deployment, this env var must be set to a non-default value known only to the demo operator. The default token value must not be shared in any demo setup guide distributed to third parties. See also CLAIMS_EVIDENCE_MATRIX.md W7 and DEMO_SCOPE.md competition demo environment requirements.
 
-Demo security requirement — external provider: The `THERMOEYE_ALLOW_EXTERNAL_VISION` environment variable must be unset or not equal to `true` during the competition demo. See BASELINE_STATUS Workflow table row for the full constraint and DEMO_SCOPE.md competition demo environment requirements.
+External provider: the code path was removed on 2026-12-27, so no setting is needed.
 
 ---
 

@@ -74,14 +74,10 @@ try {
   const started = runLauncher(["start", "--offline", "--port", String(frontendPort), "--backend-port", String(backendPort)], {
     THERMOEYE_RUNTIME_DIR: runtime,
     OCTA_SEGMENTATION_ENGINE: "heuristic_research_baseline",
-    THERMOEYE_ALLOW_EXTERNAL_VISION: "true",
-    ANTHROPIC_API_KEY: "must-be-cleared-by-launcher",
-    GOOGLE_API_KEY: "must-be-cleared-by-launcher",
     THERMOEYE_SESSION_TOKEN: "phase-two-local-demo-session-token-32chars",
   });
   assert.equal(started.status, 0, started.stdout + started.stderr);
   running = true;
-  assert.match(started.stdout, /External vision: false/);
   const duplicate = runLauncher(["start", "--offline", "--port", String(frontendPort), "--backend-port", String(backendPort)], { THERMOEYE_RUNTIME_DIR: runtime });
   assert.notEqual(duplicate.status, 0);
   assert.match(duplicate.stderr, /already running/);
@@ -102,7 +98,6 @@ try {
   const bytes = await readFile(join(fixtureDir, "grayscale.png"));
   const form = new FormData();
   form.append("image", new Blob([bytes], { type: "image/png" }), "synthetic-scan.png");
-  form.append("allowExternal", "true");
   const analyzed = await fetch(`${baseUrl}/api/analyze`, { method: "POST", headers: { Cookie: cookie }, body: form });
   assert.equal(analyzed.status, 200);
   const response = await analyzed.json();
@@ -120,9 +115,8 @@ try {
   assert.equal(readiness.engine, "onnx_vessel_unet");
   assert.equal(readiness.model.status, "ready");
   assert.equal(readiness.model.engine, "onnx_vessel_unet");
-  assert.equal(readiness.model.model_hash, "195ff40370049e3be850b88ed8bed68f05abd006565afd1fbe01de6982777c87");
+  assert.equal(readiness.model.model_hash, JSON.parse(await readFile(join(root, "backend/models/octa/model_card.json"), "utf8")).artifact_sha256);
   assert.equal(response.analysis.modelVersion, readiness.model.model_version);
-  assert.equal(readiness.external_vision, "disabled");
   const evidenceDir = join(root, "docs", "ysc", "evidence");
   await mkdir(evidenceDir, { recursive: true });
   const sanitizedReadiness = {
@@ -152,7 +146,7 @@ try {
   assert.equal(normalStopped.status, 0, normalStopped.stdout + normalStopped.stderr);
   running = false;
 
-  console.log("Local demo regression passed: missing runtime, network token guard, occupied port owner preservation, normal and offline Next + FastAPI startup, real ONNX inference, external-provider override, readiness metadata, and backend-down guidance.");
+  console.log("Local demo regression passed: missing runtime, network token guard, occupied port owner preservation, normal and offline Next + FastAPI startup, real ONNX inference, readiness metadata, and backend-down guidance.");
 } finally {
   if (running) runLauncher(["stop"], { THERMOEYE_RUNTIME_DIR: runtime });
   await rm(work, { recursive: true, force: true });

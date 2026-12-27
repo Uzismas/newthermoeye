@@ -62,6 +62,17 @@ process.env.NEXT_PUBLIC_DEMO_PASSWORD = "pilot-access";
 assert.match(render(LoginGate, { onLogin() {} }), /value="pilot-access"[\s\S]*\/ pilot-access/);
 process.env.NEXT_PUBLIC_DEMO_PASSWORD = "";
 assert.doesNotMatch(render(LoginGate, { onLogin() {} }), /pilot-access/);
+// DICOM export: two cases never share a patient ID or UID, and every UID is valid (no leading zero, at most 64 characters).
+const { buildDicomExport } = require(base + "server/dicom-export.ts");
+const dicomUids = ["TE-ANNA-01", "TE-BOB-01"].map((id) => {
+  const text = Buffer.from(buildDicomExport({ ...measured, id }).bytes).toString("latin1");
+  assert.ok(text.includes(id), "the patient ID is the full case id");
+  const uids = [...new Set(text.match(/2\.25\.[0-9.]+/g))].filter((uid) => uid !== "2.25.2408303001");
+  assert.equal(uids.length, 3, "instance, study and series differ");
+  for (const uid of uids) assert.match(uid, /^2\.25\.[1-9][0-9]{0,38}$/);
+  return uids;
+});
+assert.equal(new Set(dicomUids.flat()).size, 6, "similar case ids give different UIDs");
 const dashboard = render(DashboardView, { cases: [measured], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} });
 assert.doesNotMatch(dashboard, /risk-meter|1,248|High Risk|Confidence 88|92%/);
 assert.match(dashboard, /Measured cases<\/span><strong>1<\/strong>/);

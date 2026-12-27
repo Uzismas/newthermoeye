@@ -101,7 +101,6 @@ async function check(options, { requireBuild = false } = {}) {
     host: options.host,
     frontend_port: options.port,
     backend_port: options.backendPort,
-    external_vision: "disabled by launcher",
     checks,
     model: model.data,
     python: python.data,
@@ -193,9 +192,6 @@ async function start(options) {
     NODE_OPTIONS: process.env.NODE_OPTIONS ?? "",
     NEXT_TELEMETRY_DISABLED: "1",
     OCTA_SEGMENTATION_ENGINE: "onnx_vessel_unet",
-    THERMOEYE_ALLOW_EXTERNAL_VISION: "false",
-    ANTHROPIC_API_KEY: "",
-    GOOGLE_API_KEY: "",
     THERMOEYE_LOCAL_INFERENCE_URL: `http://127.0.0.1:${options.backendPort}`,
     THERMOEYE_DEMO_HOST: options.host,
   };
@@ -228,7 +224,7 @@ async function start(options) {
     console.log(`Backend: ${summary.backend.status}; ONNX: ${summary.model.status}; engine ${summary.model.engine}`);
     console.log(`Model version: ${summary.model.model_version}`);
     console.log(`Model SHA256: ${summary.model.model_hash}`);
-    console.log(`External vision: ${env.THERMOEYE_ALLOW_EXTERNAL_VISION}; runtime files: ${stateDir}`);
+    console.log(`Runtime files: ${stateDir}`);
     console.log("Stop only these services with scripts/local-demo.ps1 stop.");
   } catch (error) {
     await stopRecords(state.processes, { quiet: true });
@@ -316,7 +312,6 @@ async function collectStatus(state) {
     checked_at: new Date().toISOString(),
     host: state.host, frontend_port: state.port, backend_port: state.backend_port,
     frontend, backend, engine: model.engine, model, pipeline,
-    external_vision: "disabled",
     processes: state.processes?.map(({ kind, pid }) => ({ kind, pid })) ?? [],
     logs: { frontend: join(stateDir, "frontend.log"), backend: join(stateDir, "backend.log") },
   };
@@ -419,12 +414,12 @@ async function saveJson(path, value) {
 }
 
 function build(options) {
-  const env = { ...process.env, npm_config_offline: "true", NEXT_TELEMETRY_DISABLED: "1", THERMOEYE_ALLOW_EXTERNAL_VISION: "false", ANTHROPIC_API_KEY: "", GOOGLE_API_KEY: "" };
+  const env = { ...process.env, npm_config_offline: "true", NEXT_TELEMETRY_DISABLED: "1" };
   if (options.offline) {
     const guard = join(root, "scripts", "offline-guard");
     env.NODE_OPTIONS = [env.NODE_OPTIONS, `--import="${pathToFileURL(join(guard, "offline-network-guard.mjs")).href}"`].filter(Boolean).join(" ");
   }
-  console.log("Building the prebuilt Next.js app with npm offline mode and external vision disabled...");
+  console.log("Building the prebuilt Next.js app with npm offline mode...");
   const result = process.platform === "win32"
     ? spawnSync("cmd.exe", ["/d", "/s", "/c", "npm run build"], { cwd: root, env, stdio: "inherit", windowsHide: true, timeout: 15 * 60 * 1000 })
     : spawnSync("npm", ["run", "build"], { cwd: root, env, stdio: "inherit", timeout: 15 * 60 * 1000 });

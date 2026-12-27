@@ -58,7 +58,7 @@ No image may be presented as an "AD patient" or "MCI case" without genuine clini
 
 Before the competition demo, the following environment settings must be confirmed on the demo server.
 
-`THERMOEYE_ALLOW_EXTERNAL_VISION` must be unset or must not equal `true`. If this variable is set to `true` and a request also carries `allowExternal=true` in the upload form, the application will transmit uploaded image bytes to an external vision API (Anthropic Messages API or Google Generative AI API). This code path is present in `app/api/analyze/route.ts`, returns no AI analysis result, but does transmit image data to an external service. It must remain disabled for all competition use.
+The external vision path (Anthropic, Google) was removed on 2026-12-27. Uploaded images go only to the configured analysis service.
 
 `THERMOEYE_SESSION_TOKEN` must be set to a non-default value before the demo. The application contains a prototype default session token in `features/clinical-console/server/store.ts` that grants clinical console access to any request carrying it. The default value must be replaced with a value known only to the demo operator and must not be shared or included in any demo setup guide distributed to third parties.
 

@@ -22,14 +22,14 @@ export function unavailableAnalysis(reason = "Local inference is unavailable."):
 /** Canonical display object. Provider-authored diagnoses and unsupported measurements are discarded. */
 export function normalizeAnalysis(value: unknown): VisionResult {
   const v = record(value);
-  const engines = ["onnx_vessel_unet", "heuristic_research_baseline", "ruleset", "external_provider", "none"];
+  const engines = ["onnx_vessel_unet", "heuristic_research_baseline", "ruleset", "none"];
   let engine = (engines.includes(String(v.engine)) ? v.engine : "none") as NonNullable<VisionResult["engine"]>;
   const statuses = ["measured", "quality_blocked", "modality_blocked", "unavailable"];
   let analysisStatus = (statuses.includes(String(v.analysisStatus)) ? v.analysisStatus : "unavailable") as NonNullable<VisionResult["analysisStatus"]>;
   if (v.modalityGateStatus === "blocked") analysisStatus = "modality_blocked";
   else if (v.qualityStatus === "blocked") analysisStatus = "quality_blocked";
   if (analysisStatus === "measured" && !["onnx_vessel_unet", "heuristic_research_baseline"].includes(engine)) analysisStatus = "unavailable";
-  if (analysisStatus === "quality_blocked" || analysisStatus === "modality_blocked" || (analysisStatus === "unavailable" && engine !== "external_provider")) engine = "none";
+  if (analysisStatus !== "measured") engine = "none";
   const unit = v.metricUnit === "percent_0_100" || v.metricUnit === "fraction_0_1" ? v.metricUnit : null;
   const segmented = analysisStatus === "measured" && (engine === "onnx_vessel_unet" || engine === "heuristic_research_baseline");
   const metric = (key: string) => segmented ? normalizePercent(v[key], unit) : null;

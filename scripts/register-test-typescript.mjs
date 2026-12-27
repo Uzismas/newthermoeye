@@ -14,7 +14,7 @@ registerHooks({
         }
       }
     }
-    return nextResolve(specifier, context);
+    return nextResolve(specifier === "next/server" ? "next/server.js" : specifier, context);
   },
   load(url, context, nextLoad) {
     if (/\.tsx?$/.test(url)) {

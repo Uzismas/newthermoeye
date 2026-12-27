@@ -13,7 +13,7 @@ const backendPort = Number(process.env.OCTA_TEST_BACKEND_PORT ?? 8015);
 const backendUrl = `http://127.0.0.1:${backendPort}`;
 const python = path.join(root, "backend", ".venv", ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]));
 const fixtureDir = await mkdtemp(path.join(os.tmpdir(), "thermoeye-octa-real-"));
-const safeEnv = { ...process.env, ANTHROPIC_API_KEY: "", GOOGLE_API_KEY: "", THERMOEYE_ALLOW_EXTERNAL_VISION: "false", OCTA_SEGMENTATION_ENGINE: "onnx_vessel_unet", NEXT_TELEMETRY_DISABLED: "1" };
+const safeEnv = { ...process.env, OCTA_SEGMENTATION_ENGINE: "onnx_vessel_unet", NEXT_TELEMETRY_DISABLED: "1" };
 const outputs = new Map();
 let backend, next, cookie;
 

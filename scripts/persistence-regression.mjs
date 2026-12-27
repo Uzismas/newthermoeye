@@ -64,5 +64,18 @@ delete process.env.THERMOEYE_TEST_STORAGE_WRITE_FAILURE;
 assert.equal(persistence.getDurableSnapshot().records["TE-P3-FAILURE"], undefined, "write failure does not create a partial record");
 
 assert.throws(() => persistence.persistApprovedCase({ caseRecord: { ...caseRecord, id: "TE-P3-NOT-APPROVED" }, source, sourceMime: "image/png", mask, existing: persistence.getDurableSnapshot(), auditEvents: [] }), /approved demo allowlist/i, "ordinary cases remain transient");
+// Reading the state must not change it, even when nothing usable is stored (every record quarantined).
+process.env.THERMOEYE_APPROVED_DEMO_CASE_IDS = "";
+globalThis.thermoeyeDurableSnapshot = undefined;
+const { getConsoleState } = await import("../features/clinical-console/server/store.ts");
+const eventsOnFirstRead = (await getConsoleState()).auditEvents.length;
+assert.ok(eventsOnFirstRead > 0, "the quarantine is recorded");
+assert.equal((await getConsoleState()).auditEvents.length, eventsOnFirstRead, "a second read adds no audit events");
+
+// Scans kept for a save that never came are dropped, not held until the server restarts.
+persistence.rememberTransientAsset({ fileHash: "a".repeat(64), source, sourceMime: "image/png" });
+globalThis.thermoeyeTransientAssets.get("a".repeat(64)).expiresAt = 0;
+persistence.rememberTransientAsset({ fileHash: "b".repeat(64), source, sourceMime: "image/png" });
+assert.deepEqual([...globalThis.thermoeyeTransientAssets.keys()], ["b".repeat(64)], "expired scans leave memory");
 rmSync(storage, { recursive: true, force: true });
 console.log("Persistence regression passed: exact source/mask, restart recovery, duplicate-safe update, stale/corrupt quarantine, write failure, traversal rejection, and approved-demo allowlist.");

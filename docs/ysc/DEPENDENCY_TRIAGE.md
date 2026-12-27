@@ -37,7 +37,7 @@ Python package versions and installed requirements were inspected with the proje
 
 - Pillow decodes untrusted image uploads. The current pipeline enforces byte, pixel, format, frame, and dimensions limits and returns structured unavailable/rejected states. Keep the service loopback-only and use the pinned installed environment.
 - FastAPI and Next.js are local application servers. The launcher binds both to loopback by default, uses production Next output, starts Uvicorn without reload/workers, and never kills an unrelated port owner.
-- Anthropic and Google provider SDKs are present in the existing npm production dependency graph because the dormant external transport path is in the app. The launcher explicitly sets `THERMOEYE_ALLOW_EXTERNAL_VISION=false` and clears provider keys for its child processes. Do not enable the flag.
+- The Anthropic and Google provider SDKs were removed on 2026-12-27 with the external transport path.
 - `onnxruntime` and the ONNX model run CPU-only. Readiness verifies the artifact hash against `model_card.json`, loads the model, and checks its input contract before reporting ready.
 - The repository does not provide a complete transitive license/redistribution report for npm and Python dependencies. Review upstream license notices before packaging a portable copy; this phase did not redistribute or package dependencies.
 - The prototype session/login behavior is not production authentication. The launcher requires a non-default token for non-loopback frontend binding, but it does not add TLS, user identity, tenant controls, or replace demo credentials. Keep any network-accessible run on a trusted isolated network with non-sensitive demo content.

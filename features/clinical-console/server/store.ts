@@ -9,7 +9,6 @@ import {
   loadDurableState,
   persistApprovedCase,
   persistState,
-  restoreBackup,
   type PersistedSnapshot,
   removeApprovedCase,
 } from "./persistence";
@@ -83,27 +82,16 @@ function parseHash<T>(reply: unknown): Record<string, T> {
 }
 
 function getLocalState(): ConsoleState {
-  globalStore.thermoeyeConsoleState ??= {
-    auditEvents: [...initialAuditEvents],
-    cases: cases.map(metadataOnlyCase),
-    reviews: {},
-    actionStates: {},
-    sessionUser,
-    schemaVersion,
-    durableCaseIds: [],
-  };
-
-  if (globalStore.thermoeyeConsoleState.durableCaseIds.length === 0 && globalStore.thermoeyeConsoleState.schemaVersion === schemaVersion) {
+  if (!globalStore.thermoeyeConsoleState) {
     const restored = loadDurableState();
     const restoredIds = new Set(restored.durableCaseIds);
-    globalStore.thermoeyeConsoleState.cases = [
-      ...restored.cases,
-      ...globalStore.thermoeyeConsoleState.cases.filter((item) => !restoredIds.has(item.id)),
-    ];
-    globalStore.thermoeyeConsoleState.reviews = { ...globalStore.thermoeyeConsoleState.reviews, ...restored.reviews };
-    globalStore.thermoeyeConsoleState.actionStates = { ...globalStore.thermoeyeConsoleState.actionStates, ...restored.actionStates };
-    globalStore.thermoeyeConsoleState.auditEvents = [...restored.auditEvents, ...globalStore.thermoeyeConsoleState.auditEvents];
-    globalStore.thermoeyeConsoleState.durableCaseIds = restored.durableCaseIds;
+    globalStore.thermoeyeConsoleState = {
+      ...restored,
+      auditEvents: [...restored.auditEvents, ...initialAuditEvents],
+      cases: [...restored.cases, ...cases.filter((item) => !restoredIds.has(item.id)).map(metadataOnlyCase)],
+      sessionUser,
+      schemaVersion,
+    };
   }
 
   migrateConsoleState(globalStore.thermoeyeConsoleState);
@@ -179,18 +167,6 @@ export function resetApprovedCase(caseId: string) {
   delete state.actionStates[caseId];
   state.durableCaseIds = state.durableCaseIds.filter((item) => item !== caseId);
   return true;
-}
-
-export function restoreApprovedBackup() {
-  const restored = restoreBackup();
-  const state = getLocalState();
-  const restoredIds = new Set(restored.durableCaseIds);
-  state.cases = [...restored.cases, ...state.cases.filter((item) => !restoredIds.has(item.id))];
-  state.reviews = { ...state.reviews, ...restored.reviews };
-  state.actionStates = { ...state.actionStates, ...restored.actionStates };
-  state.durableCaseIds = [...new Set([...state.durableCaseIds, ...restored.durableCaseIds])];
-  state.auditEvents = restored.auditEvents;
-  return restored;
 }
 
 export function loadDurableSnapshot(): PersistedSnapshot | null {

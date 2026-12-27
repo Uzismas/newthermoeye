@@ -152,11 +152,8 @@ separate warning. These thresholds have no clinical validation claim.
 `onnx_vessel_unet` records the artifact SHA in modelVersion;
 `heuristic_research_baseline` records its rules version and trained=false;
 `ruleset` cannot expose segmentation values; `none` means no engine output.
-External requests require both `THERMOEYE_ALLOW_EXTERNAL_VISION=true` and
-`allowExternal=true`, local gates already passed, local analysis unavailable,
-and non-TIFF input. `external_provider` is recorded only after an actual
-provider call succeeds. External disease prose is always discarded. The UI
-does not opt in automatically, and verification runs disable provider keys.
+Images are sent only to the configured analysis service. There is no external
+AI provider path; an unknown engine name is stored as `none`.
 
 ## Release behavior
 

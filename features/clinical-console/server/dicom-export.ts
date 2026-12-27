@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CaseRecord } from "../types";
 
 const encoder = new TextEncoder();
@@ -25,7 +26,7 @@ export function buildDicomExport(caseRecord: CaseRecord) {
     element("0008", "0060", "CS", "OT"),
     element("0008", "1030", "LO", "Thermoeye de-identified OCTA screening export"),
     element("0010", "0010", "PN", "ANONYMIZED"),
-    element("0010", "0020", "LO", `TE-${caseRecord.id.replace(/[^0-9]/g, "")}`),
+    element("0010", "0020", "LO", caseRecord.id),
     element("0010", "0030", "DA", "19000101"),
     element("0020", "000D", "UI", createUid(`${caseRecord.id}-study`)),
     element("0020", "000E", "UI", createUid(`${caseRecord.id}-series`)),
@@ -48,11 +49,9 @@ export function buildDicomExport(caseRecord: CaseRecord) {
   };
 }
 
+/** DICOM's 2.25 root takes one 128-bit number, written in decimal. */
 function createUid(seed: string) {
-  const digits = seed.replace(/[^0-9]/g, "") || "1";
-  let hash = 0;
-  for (const character of seed) hash = (hash * 31 + character.charCodeAt(0)) % 1000000000;
-  return `2.25.${digits}${hash}`.slice(0, 63);
+  return `2.25.${BigInt(`0x${createHash("sha256").update(seed).digest("hex").slice(0, 32)}`)}`;
 }
 
 function element(group: string, item: string, vr: string, value: string | Uint8Array) {

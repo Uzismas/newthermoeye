@@ -9,12 +9,12 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as { message?: unknown } | null;
 
-  if (typeof body?.message !== "string" || body.message.trim().length < 4 || body.message.length > 240) {
-    return apiError("BAD_REQUEST", "Audit message is invalid.", 400);
-  }
-
   const state = await getConsoleState();
-  const event = await addAudit(state, body.message.trim());
+  // The one event the browser reports itself; the server logs everything else, so nobody can write their own entries.
+  const message = state.cases.map((item) => `Report preview opened for ${item.id}`).find((allowed) => allowed === body?.message);
+  if (!message) return apiError("BAD_REQUEST", "Audit message is invalid.", 400);
+
+  const event = await addAudit(state, message);
 
   return NextResponse.json({ event, auditEvents: state.auditEvents }, { headers: noStoreHeaders() });
 }
