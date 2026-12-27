@@ -1,0 +1,23 @@
+{
+ "dataset": "WOIVES v1.0 (Zenodo 21904672, CC BY 4.0); soft labels above 0.5",
+ "eyes": 108,
+ "model": "3cc61e358782",
+ "trained_on_this_dataset": false,
+ "vessel_dice": {
+  "8 mm": {
+   "one_pass": 0.861,
+   "windows": 0.888
+  },
+  "12 mm": {
+   "one_pass": 0.789,
+   "windows": 0.891
+  },
+  "24 x 20 mm": {
+   "one_pass": 0.596,
+   "windows": 0.878
+  }
+ },
+ "note": "8 and 12 mm are crops from the image centre. In a 42-eye subset the density agreed on average (10.7 vs 9.2 %) but not eye by eye (r 0.14).",
+ "worst_eye": 0.54,
+ "eyes_below_0_70": 3
+}

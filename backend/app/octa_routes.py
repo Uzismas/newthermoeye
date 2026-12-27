@@ -30,7 +30,7 @@ logger = logging.getLogger("thermoeye.octa")
 
 
 @router.post("/analyze")
-async def analyze_octa_upload(image: UploadFile = File(...), scan_mm: Annotated[float | None, Form(ge=2, le=15)] = None):
+async def analyze_octa_upload(image: UploadFile = File(...), scan_mm: Annotated[float | None, Form(ge=2, le=25)] = None):
     if not image.filename:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "A filename is required.")
     content_type = (image.content_type or "").split(";", 1)[0].strip().lower()

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       const upload = new FormData();
       upload.append("image", new Blob([bytes], { type: mime }), file.name);
       const scanMm = Number(form.get("scanMm"));
-      if (scanMm >= 2 && scanMm <= 15) upload.append("scan_mm", String(scanMm)); // absent: the model estimates it
+      if (scanMm >= 2 && scanMm <= 25) upload.append("scan_mm", String(scanMm)); // absent: the model estimates it
       const serviceKey = process.env.THERMOEYE_BACKEND_KEY?.trim();
       const response = await fetchAiBackend("/octa/analyze", { method: "POST", body: upload, headers: serviceKey ? { "X-Thermoeye-Key": serviceKey } : undefined }, 55_000);
       if ([400, 413, 415, 422].includes(response.status)) return error("Local decoder rejected this image. Check format, dimensions, and image integrity.", response.status);
