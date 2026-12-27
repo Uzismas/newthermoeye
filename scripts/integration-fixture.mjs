@@ -29,7 +29,7 @@ export async function startInferenceFixture() {
   });
   await new Promise((resolve, reject) => { service.once("error", reject); service.listen(0, "127.0.0.1", resolve); });
   return {
-    env: { ...process.env, THERMOEYE_LOCAL_INFERENCE_URL: `http://127.0.0.1:${service.address().port}`, THERMOEYE_ALLOW_EXTERNAL_VISION: "false", ANTHROPIC_API_KEY: "", GOOGLE_API_KEY: "", THERMOEYE_DEMO_EMAIL: "doctor@thermoeye.demo", THERMOEYE_DEMO_PASSWORD: "pilot-access" },
+    env: { ...process.env, THERMOEYE_LOCAL_INFERENCE_URL: `http://127.0.0.1:${service.address().port}`, THERMOEYE_DEMO_EMAIL: "doctor@thermoeye.demo", THERMOEYE_DEMO_PASSWORD: "pilot-access" },
     close: () => new Promise((resolve) => service.close(resolve)),
   };
 }

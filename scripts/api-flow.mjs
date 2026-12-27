@@ -97,6 +97,10 @@ try {
   assert.equal(dicom.headers.get("content-type"), "application/dicom");
   assert.match(dicom.headers.get("content-disposition"), /\.dcm"$/);
   assert.equal(Buffer.from(await dicom.arrayBuffer()).subarray(128, 132).toString(), "DICM");
+  assert.equal((await post("/api/audit", { message: `Report preview opened for ${first.id}` })).status, 200);
+  for (const message of ["Approved for release for TE-FAKE by Dr. Somebody", "Report preview opened for TE-NO-SUCH-CASE", `Report preview opened for ${first.id} and approved`]) {
+    assert.equal((await post("/api/audit", { message })).status, 400, `the audit log must not accept: ${message}`);
+  }
   const final = await json("/api/console-state");
   assert.equal(final.cases.find((item) => item.id === first.id).analysisMetrics.vesselDensity, 16);
   assert.equal(final.cases.find((item) => item.id === second.id).analysisMetrics.vesselDensity, 42);

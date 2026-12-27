@@ -28,7 +28,7 @@ Set-Location D:\Themoeye\project\teng1
 .\scripts\local-demo.ps1 status
 ```
 
-The frontend is bound to `127.0.0.1:3000`; FastAPI is bound to `127.0.0.1:8000`. `start --offline` runs both services with Node and Python guards that reject non-loopback network connections. It also sets `THERMOEYE_ALLOW_EXTERNAL_VISION=false`, clears both provider API keys, and disables Next telemetry in the child environment even when the caller inherited other values.
+The frontend is bound to `127.0.0.1:3000`; FastAPI is bound to `127.0.0.1:8000`. `start --offline` runs both services with Node and Python guards that reject non-loopback network connections. It also disables Next telemetry in the child environment even when the caller inherited other values.
 
 The readiness summary reports frontend and backend health, ONNX load/input-contract status, engine, model version and SHA-256, pipeline/preprocessing versions, actionable errors, and log paths. A sanitized copy is written to `readiness.json` in the runtime directory. Logs omit image bytes, filenames, review notes, credentials, and environment values. They can include request IDs, hashes, image dimensions, and analysis status; keep them local.
 

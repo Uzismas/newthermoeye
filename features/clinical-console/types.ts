@@ -92,7 +92,7 @@ export type VisionResult = {
   fazOutlinePath?: string | null;
   segmentationEngine?: "onnx_vessel_unet" | "heuristic_research_baseline";
   trainedModelConnected?: boolean;
-  engine?: "onnx_vessel_unet" | "heuristic_research_baseline" | "ruleset" | "none" | "external_provider";
+  engine?: "onnx_vessel_unet" | "heuristic_research_baseline" | "ruleset" | "none";
   schemaVersion?: "octa-analysis-v2";
   analysisStatus?: "measured" | "quality_blocked" | "modality_blocked" | "unavailable";
   modelVersion?: string | null;

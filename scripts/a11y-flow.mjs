@@ -23,7 +23,7 @@ const axeSource = await readFile(require.resolve("axe-core/axe.min.js"), "utf8")
 const server = spawn(
   process.execPath,
   [nextCli, "start", "--hostname", "127.0.0.1", "--port", String(appPort)],
-  { detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, THERMOEYE_DEMO_EMAIL: "doctor@thermoeye.demo", THERMOEYE_DEMO_PASSWORD: "pilot-access", THERMOEYE_ALLOW_EXTERNAL_VISION: "false" } },
+  { detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, THERMOEYE_DEMO_EMAIL: "doctor@thermoeye.demo", THERMOEYE_DEMO_PASSWORD: "pilot-access" } },
 );
 
 server.stdout.on("data", (chunk) => {

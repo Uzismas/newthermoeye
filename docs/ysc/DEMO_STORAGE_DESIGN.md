@@ -2,7 +2,7 @@
 
 Status: implemented for Phase 3 only. This is a private local demo store, not a production patient-data service.
 
-The store uses a versioned JSON manifest at `THERMOEYE_DEMO_STORAGE_DIR/cases.json` and per-case binary files under `assets/<case-id>/source.bin` and `assets/<case-id>/mask.bin`. The storage root is outside `public/`. A sibling `cases.json.bak` and `backup-assets/` are used for the explicit reset/restore flow. No SQLite, cloud object store, or new dependency is introduced.
+The store uses a versioned JSON manifest at `THERMOEYE_DEMO_STORAGE_DIR/cases.json` and per-case binary files under `assets/<case-id>/source.bin` and `assets/<case-id>/mask.bin`. The storage root is outside `public/`. A sibling `cases.json.bak` is kept so a damaged manifest can be recovered at startup. No SQLite, cloud object store, or new dependency is introduced.
 
 Durability requires both conditions: the request must set `persistApprovedDemo=true`, and the case ID must appear in the operator-controlled `THERMOEYE_APPROVED_DEMO_CASE_IDS` allowlist. Without both conditions, queue behavior remains the existing metadata-only, single-process transient path. The approved path carries the original upload bytes, verifies their SHA-256 against the canonical `visionResult.fileHash`, stores the returned mask bytes, and records the source/mask hashes, MIME types, byte counts, canonical case, review/action state, timestamps, and a keyed binding.
 
@@ -12,6 +12,6 @@ Writes create private temporary files, flush them, and rename them into place. T
 
 Only `/api/cases/<safe-case-id>/assets/source` and `/api/cases/<safe-case-id>/assets/mask` can serve private assets. They require a valid session, a safe case ID, an allowlisted approved case, and a matching stored hash/binding. Arbitrary filesystem paths, traversal segments, and public URLs are not accepted. `console-state` and report preview return controlled route URLs for restored approved cases; ordinary uploads have no durable asset URL.
 
-Reset and restore are narrow operations at `/api/demo-storage`. `GET ?caseId=...` previews byte counts and timestamp. `POST {"action":"reset","caseId":"..."}` only accepts an allowlisted case, writes the backup first, then removes that case's directory and manifest record. `POST {"action":"restore"}` restores the explicit backup and its case asset directories. These operations never recursively clear a workspace or a generic upload directory.
+Deleting an approved case in the console removes its manifest record and its case directory. The separate reset and restore API was removed on 2026-12-27: nothing used it, and restore failed as soon as two cases were approved.
 
 No image is seeded by this phase. Phase 1 still marks ROSE-O licensing and all internet-reference image rights as unresolved, so those assets remain excluded. The operator must explicitly configure only a human-approved demo case ID and provide its source through the approved upload path.

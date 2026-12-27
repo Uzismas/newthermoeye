@@ -53,7 +53,6 @@ function storageRoot() { return resolve(process.env.THERMOEYE_DEMO_STORAGE_DIR?.
 function snapshotPath() { return join(storageRoot(), "cases.json"); }
 function backupPath() { return join(storageRoot(), "cases.json.bak"); }
 function assetDir(caseId: string) { return join(storageRoot(), "assets", caseId); }
-function backupAssetDir(caseId: string) { return join(storageRoot(), "backup-assets", caseId); }
 function assetPath(caseId: string, asset: "source" | "mask") { return join(assetDir(caseId), `${asset}.bin`); }
 
 export function isApprovedDemoCase(caseId: string) {
@@ -65,6 +64,7 @@ export function rememberTransientAsset(input: { fileHash?: string | null; source
   if (!input.fileHash || !/^[a-f0-9]{64}$/.test(input.fileHash) || input.source.length === 0 || input.source.length > MAX_ASSET_BYTES) return;
   const mask = input.maskDataUrl ? decodeDataUrl(input.maskDataUrl, MAX_MASK_BYTES) : null;
   const map = globals.thermoeyeTransientAssets ??= new Map<string, TransientAsset>();
+  for (const [hash, asset] of map) if (asset.expiresAt <= Date.now()) map.delete(hash);
   map.set(input.fileHash, { source: Buffer.from(input.source), sourceMime: input.sourceMime, mask: mask?.bytes, maskMime: mask?.mime, expiresAt: Date.now() + 15 * 60 * 1000 });
 }
 export function takeTransientAsset(fileHash: string | null | undefined) {
@@ -154,22 +154,9 @@ export function removeApprovedCase(caseId: string, auditEvents: AuditEvent[]) {
   if (!isSafeCaseId(caseId) || !isApprovedDemoCase(caseId)) throw new PersistenceError("APPROVAL_REQUIRED", "Only an explicitly approved demo case can be reset.");
   const current = readSnapshotWithRecovery().snapshot;
   if (!current?.records[caseId]) return false;
-  for (const asset of ["source", "mask"] as const) { const from = assetPath(caseId, asset); if (existsSync(from)) { mkdirSync(backupAssetDir(caseId), { recursive: true }); copyFileSync(from, join(backupAssetDir(caseId), `${asset}.bin`)); } }
   const records = { ...current.records }; delete records[caseId];
   writeSnapshot({ schemaVersion: STORAGE_SCHEMA, updatedAt: new Date().toISOString(), auditEvents, records });
   rmSync(assetDir(caseId), { recursive: true, force: true }); globals.thermoeyeDurableSnapshot = readSnapshotWithRecovery().snapshot; return true;
-}
-
-export function restoreBackup() {
-  if (!existsSync(backupPath())) throw new PersistenceError("STORAGE_WRITE_FAILED", "No durable demo backup is available to restore.");
-  const snapshot = parseSnapshot(readFileSync(backupPath(), "utf8"));
-  for (const [caseId, record] of Object.entries(snapshot.records)) for (const asset of ["source", "mask"] as const) {
-    if (!record[asset]) continue;
-    const from = join(backupAssetDir(caseId), `${asset}.bin`);
-    if (!existsSync(from)) throw new PersistenceError("ASSET_MISSING", `Backup asset ${caseId}/${asset} is missing.`);
-    mkdirSync(assetDir(caseId), { recursive: true }); copyFileSync(from, assetPath(caseId, asset));
-  }
-  writeSnapshot(snapshot); globals.thermoeyeDurableSnapshot = snapshot; return materialize(snapshot);
 }
 
 export function getPrivateAsset(caseId: string, asset: "source" | "mask"):
@@ -191,11 +178,6 @@ export function decoratePrivateCase(caseRecord: CaseRecord) {
   if (caseRecord.analysisMetrics?.visionResult) { const mask = getPrivateAsset(caseRecord.id, "mask"); result.analysisMetrics = { ...caseRecord.analysisMetrics, visionResult: { ...caseRecord.analysisMetrics.visionResult, segmentationMaskDataUrl: mask.ok ? privateAssetUrl(caseRecord.id, "mask") : undefined } }; }
   return result;
 }
-export function previewReset(caseId: string) {
-  if (!isSafeCaseId(caseId) || !isApprovedDemoCase(caseId)) throw new PersistenceError("APPROVAL_REQUIRED", "Only an explicitly approved demo case can be reset.");
-  const record = readSnapshotWithRecovery().snapshot?.records[caseId]; return record ? { caseId, sourceBytes: record.source.bytes, maskBytes: record.mask?.bytes ?? 0, updatedAt: record.updatedAt } : null;
-}
-
 function readSnapshotWithRecovery(): { snapshot: PersistedSnapshot | null; recovered: boolean } {
   for (const [path, recovered] of [[snapshotPath(), false], [backupPath(), true]] as const) { if (!existsSync(path)) continue; try { return { snapshot: parseSnapshot(readFileSync(path, "utf8")), recovered }; } catch { /* Try backup, then fail closed. */ } }
   return { snapshot: null, recovered: existsSync(snapshotPath()) || existsSync(backupPath()) };

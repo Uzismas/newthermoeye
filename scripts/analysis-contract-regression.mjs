@@ -46,6 +46,7 @@ const heuristic = normalizeLocalResult({ ...payload, engine: "heuristic_research
 assert.equal(heuristic.segmentationEngine, "heuristic_research_baseline");
 assert.equal(heuristic.trainedModelConnected, false);
 const external = normalizeAnalysis({ ...normalized, engine: "external_provider", finding: "High confidence Alzheimer diagnosis", riskScore: 90, confidence: 99 });
+assert.equal(external.engine, "none");
 assert.equal(external.vesselDensity, null);
 assert.equal(external.confidence, null);
 assert.equal(external.finding.includes("diagnosis"), false);

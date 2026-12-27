@@ -122,7 +122,7 @@ export default function Home() {
           <div className={s.wrap}>
             <h2>Data &amp; privacy</h2>
             <ul>
-              <li>Analysis runs locally; images are not sent to external AI services by default.</li>
+              <li>Images go only to this project&apos;s own analysis service, never to an outside AI provider.</li>
               <li>Demonstrations use public or synthetic images only — no patient data.</li>
               <li>The demo sign-in is a prototype mechanism, not production patient-data security.</li>
             </ul>
