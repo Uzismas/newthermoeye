@@ -40,7 +40,7 @@ contains earlier work):
 | State and UI | `features/clinical-console/ThermoeyeConsole.tsx`, `components/{cases-view,analysis-view,dashboard-view,report-view,insights-view,performance-view,governance-view}.tsx`, `mock-data.ts`, `reference-cases.ts`, `app/layout.tsx` |
 | Research PDFs | `features/clinical-console/pdf-text.ts`, `server/{report-pdf,insights-pdf,research-pdf}.ts`, report and insights download routes |
 | Regression | `scripts/{clinical-format-regression,analysis-contract-regression,state-regression,integration-fixture,api-flow,smoke-flow,modality-gate-flow,register-test-typescript}.mjs`, `scripts/ui-safety-regression.cjs`, `scripts/generate-octa-fixtures.py`, `backend/test_octa_pipeline.py`, `backend/train/smoke_octa_pipeline.py`, `package.json` |
-| Archived entry points | `web/index.html`, `public/project-summary.html`, `scripts/generate-test-scans.py`, `scripts/real-reference-flow.mjs` |
+| Archived entry points | `web/index.html`, `public/project-summary.html`, `scripts/generate-test-scans.py` |
 | Configuration/documentation | `.env.example`, `.gitignore`, `README.md`, `WORKLIST.md`, `backend/train/OCTA_PIPELINE_TH.md`, `docs/ANALYSIS_CONTRACT.md`, this report, `docs/examples/octa-analysis.json` |
 
 ## Before and after
