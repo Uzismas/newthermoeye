@@ -3426,7 +3426,7 @@ dd {
 
 .audit-log li {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--line);

@@ -56,6 +56,12 @@ for (const status of ["quality_blocked", "modality_blocked", "unavailable"]) {
     assert.match(html, /N\/A/);
   }
 }
+// The public demo password is offered only while it is the one that works.
+const { LoginGate } = require(base + "components/login-gate.tsx");
+process.env.NEXT_PUBLIC_DEMO_PASSWORD = "pilot-access";
+assert.match(render(LoginGate, { onLogin() {} }), /value="pilot-access"[\s\S]*\/ pilot-access/);
+process.env.NEXT_PUBLIC_DEMO_PASSWORD = "";
+assert.doesNotMatch(render(LoginGate, { onLogin() {} }), /pilot-access/);
 const dashboard = render(DashboardView, { cases: [measured], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} });
 assert.doesNotMatch(dashboard, /risk-meter|1,248|High Risk|Confidence 88|92%/);
 assert.match(dashboard, /Measured cases<\/span><strong>1<\/strong>/);

@@ -11,6 +11,7 @@ import {
   insertCase,
 } from "@/features/clinical-console/server/store";
 import { isApprovedDemoCase, takeTransientAsset, PersistenceError } from "@/features/clinical-console/server/persistence";
+import { isSharedStoreConfigured } from "@/features/clinical-console/server/shared-store";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,8 @@ export async function POST(request: Request) {
   if (!verifyAnalysis(result.caseRecord.analysisMetrics!.visionResult!, parsed.caseRecord?.analysisReceipt)) {
     return apiError("BAD_REQUEST", "Analysis receipt is invalid or expired. Analyze this image again.", 400);
   }
-  const approvedMode = parsed.persistApprovedDemo === true && isApprovedDemoCase(result.caseRecord.id);
+  const shared = isSharedStoreConfigured();
+  const approvedMode = !shared && parsed.persistApprovedDemo === true && isApprovedDemoCase(result.caseRecord.id);
   let approvedDemo: { source: Buffer; sourceMime: string; mask?: Buffer; maskMime?: string } | undefined;
   if (approvedMode) {
     const transientAsset = takeTransientAsset(result.caseRecord.analysisMetrics?.visionResult?.fileHash);
@@ -42,9 +44,10 @@ export async function POST(request: Request) {
     const parsedMask = typeof mask === "string" ? decodeMask(mask) : transientAsset?.mask ? { bytes: transientAsset.mask, mime: transientAsset.maskMime ?? "image/png" } : undefined;
     approvedDemo = { source: source.source, sourceMime: detectedMime, mask: parsedMask?.bytes, maskMime: parsedMask?.mime };
   }
-  let caseRecord;
+  let state, caseRecord;
   try {
-    caseRecord = insertCase(result.caseRecord, approvedDemo ? { approvedDemo } : undefined);
+    state = await getConsoleState();
+    caseRecord = await insertCase(state, result.caseRecord, approvedDemo ? { approvedDemo } : undefined);
   } catch (error) {
     if (error instanceof PersistenceError) {
       const status = error.code === "STORAGE_WRITE_FAILED" ? 503 : error.code === "APPROVAL_REQUIRED" ? 403 : 400;
@@ -53,14 +56,14 @@ export async function POST(request: Request) {
     throw error;
   }
   if (!caseRecord) return apiError("CONFLICT", "A case with this id already exists. Use a new case id.", 409);
-  addAudit(`Research analysis saved for ${caseRecord.id} ${approvedDemo ? "as an approved private demo case" : "in temporary prototype memory"}`);
+  await addAudit(state, `Research analysis saved for ${caseRecord.id} ${approvedDemo ? "as an approved private demo case" : shared ? "in shared storage" : "in temporary prototype memory"}`, caseRecord.id);
 
   return NextResponse.json({
     status: "saved",
-    label: approvedDemo ? "Approved demo result saved in private local storage" : "Research result saved for this server session",
+    label: approvedDemo ? "Approved demo result saved in private local storage" : shared ? "Research result saved until someone deletes it" : "Research result saved for this server session",
     caseRecord,
-    storage: { mode: approvedDemo ? "private_local_approved_demo" : "single_process_memory", durable: Boolean(approvedDemo), imagesStored: Boolean(approvedDemo) },
-    auditEvents: getConsoleState().auditEvents,
+    storage: { mode: approvedDemo ? "private_local_approved_demo" : shared ? "shared_store" : "single_process_memory", durable: shared || Boolean(approvedDemo), imagesStored: Boolean(approvedDemo) },
+    auditEvents: state.auditEvents,
   }, { status: 201, headers: noStoreHeaders() });
 }
 

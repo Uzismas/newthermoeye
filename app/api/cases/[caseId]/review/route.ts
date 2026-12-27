@@ -3,13 +3,12 @@ import {
   addAudit,
   apiError,
   getConsoleState,
-  getDefaultReview,
   isSafeCaseId,
   noStoreHeaders,
   requireConsoleSession,
   validateReviewInput,
 } from "@/features/clinical-console/server/store";
-import { canReleaseResearchReport } from "@/features/clinical-console/case-state";
+import { canReleaseResearchReport, defaultCaseReview } from "@/features/clinical-console/case-state";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,7 @@ export async function GET(request: Request, context: CaseRouteContext) {
     return apiError("BAD_REQUEST", "Case id is invalid.", 400);
   }
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
   const caseRecord = state.cases.find((item) => item.id === caseId);
 
   if (!caseRecord) {
@@ -36,7 +35,7 @@ export async function GET(request: Request, context: CaseRouteContext) {
   }
 
   return NextResponse.json({
-    review: state.reviews[caseId] ?? getDefaultReview(caseId, state.sessionUser.name),
+    review: state.reviews[caseId] ?? defaultCaseReview(caseRecord, state.sessionUser.name),
   }, { headers: noStoreHeaders() });
 }
 
@@ -49,7 +48,7 @@ export async function POST(request: Request, context: CaseRouteContext) {
     return apiError("BAD_REQUEST", "Case id is invalid.", 400);
   }
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
   const caseRecord = state.cases.find((item) => item.id === caseId);
 
   if (!caseRecord) {
@@ -67,7 +66,7 @@ export async function POST(request: Request, context: CaseRouteContext) {
   }
 
   state.reviews[caseId] = result.review;
-  addAudit(`${result.review.decision} for ${caseId} by ${result.review.reviewer}`);
+  await addAudit(state, `${result.review.decision} for ${caseId} by ${result.review.reviewer}`, caseId);
 
   return NextResponse.json({
     review: result.review,

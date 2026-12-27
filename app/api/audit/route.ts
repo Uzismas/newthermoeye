@@ -13,7 +13,8 @@ export async function POST(request: Request) {
     return apiError("BAD_REQUEST", "Audit message is invalid.", 400);
   }
 
-  const event = addAudit(body.message.trim());
+  const state = await getConsoleState();
+  const event = await addAudit(state, body.message.trim());
 
-  return NextResponse.json({ event, auditEvents: getConsoleState().auditEvents }, { headers: noStoreHeaders() });
+  return NextResponse.json({ event, auditEvents: state.auditEvents }, { headers: noStoreHeaders() });
 }

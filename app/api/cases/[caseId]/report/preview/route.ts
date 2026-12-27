@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCaseClassification } from "@/features/clinical-console/clinical-analysis";
-import { canReleaseResearchReport } from "@/features/clinical-console/case-state";
+import { canReleaseResearchReport, defaultCaseReview } from "@/features/clinical-console/case-state";
+import { decoratePrivateCase } from "@/features/clinical-console/server/persistence";
 import {
   apiError,
-  decorateStateCases,
   getConsoleState,
-  getDefaultReview,
   isSafeCaseId,
   noStoreHeaders,
   requireConsoleSession,
@@ -28,17 +27,17 @@ export async function GET(request: Request, context: CaseRouteContext) {
     return apiError("BAD_REQUEST", "Case id is invalid.", 400);
   }
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
   const caseRecord = state.cases.find((item) => item.id === caseId);
 
   if (!caseRecord) {
     return apiError("NOT_FOUND", "Case was not found.", 404);
   }
 
-  const review = state.reviews[caseId] ?? getDefaultReview(caseId, state.sessionUser.name);
+  const review = state.reviews[caseId] ?? defaultCaseReview(caseRecord, state.sessionUser.name);
 
   return NextResponse.json({
-    caseRecord: decorateStateCases().find((item) => item.id === caseId) ?? caseRecord,
+    caseRecord: decoratePrivateCase(caseRecord),
     clinicalClassification: getCaseClassification(caseRecord),
     review,
     releaseStatus: review.decision === "Approved for release" && canReleaseResearchReport(caseRecord) ? "ready" : "locked",

@@ -23,6 +23,7 @@
     "persistence-test": "node --import ./scripts/register-test-typescript.mjs scripts/persistence-regression.mjs",
     "persistence-live-test": "node scripts/persistence-live-regression.mjs",
     "modality-test": "node scripts/modality-gate-flow.mjs",
+    "shared-store-test": "node scripts/shared-store-flow.mjs",
     "smoke": "node scripts/smoke-flow.mjs",
     "typecheck": "tsc --noEmit"
   },

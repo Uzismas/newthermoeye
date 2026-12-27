@@ -5,8 +5,10 @@ import {
   apiError,
   getConsoleState,
   noStoreHeaders,
+  requireConsoleSession,
   sessionCookieName,
   sessionCookieValue,
+  sessionUser,
 } from "@/features/clinical-console/server/store";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +23,7 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({ user: getConsoleState().sessionUser }, { headers: noStoreHeaders() });
+  return NextResponse.json({ user: sessionUser }, { headers: noStoreHeaders() });
 }
 
 export async function POST(request: Request) {
@@ -42,8 +44,7 @@ export async function POST(request: Request) {
     return apiError("UNAUTHORIZED", "Invalid clinical console credentials.", 401);
   }
 
-  const { sessionUser } = getConsoleState();
-  addAudit(`${sessionUser.name} signed in as ${sessionUser.role}`);
+  await auditSession(`${sessionUser.name} signed in as ${sessionUser.role}`);
 
   // Keep the login form usable if client-side hydration is delayed or fails.
   // JavaScript fetches still receive the JSON response below.
@@ -72,6 +73,12 @@ export async function POST(request: Request) {
   return response;
 }
 
+// A storage outage must not lock people out, or leave them signed in.
+async function auditSession(message: string) {
+  try { await addAudit(await getConsoleState(), message); }
+  catch (error) { console.error("Session audit event was not saved", error); }
+}
+
 async function readFormBody(request: Request) {
   const form = await request.formData().catch(() => null);
   return form
@@ -79,9 +86,8 @@ async function readFormBody(request: Request) {
     : null;
 }
 
-export function DELETE() {
-  const { sessionUser } = getConsoleState();
-  addAudit(`${sessionUser.name} signed out`);
+export async function DELETE(request: Request) {
+  if (!requireConsoleSession(request)) await auditSession(`${sessionUser.name} signed out`);
 
   const response = NextResponse.json({ ok: true }, { headers: noStoreHeaders() });
   response.cookies.set(sessionCookieName, "", {

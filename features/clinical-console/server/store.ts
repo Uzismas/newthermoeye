@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { normalizeCaseRecord } from "../clinical-analysis";
-import { canReleaseResearchReport, defaultCaseReview, metadataOnlyCase } from "../case-state";
+import { canReleaseResearchReport, metadataOnlyCase } from "../case-state";
 import { cases, initialAuditEvents } from "../mock-data";
 import type { AuditEvent, CaseActionState, CaseRecord, ReviewDecision, ReviewRecord, SessionUser } from "../types";
 import {
-  decoratePrivateCase,
   getDurableSnapshot,
   loadDurableState,
   persistApprovedCase,
@@ -14,6 +13,7 @@ import {
   type PersistedSnapshot,
   removeApprovedCase,
 } from "./persistence";
+import { isSharedStoreConfigured, runSharedStore } from "./shared-store";
 
 export type ConsoleState = {
   auditEvents: AuditEvent[];
@@ -38,7 +38,7 @@ export const sessionCookieValue =
         .digest("hex")
     : "pilot-doctor");
 
-const sessionUser: SessionUser = {
+export const sessionUser: SessionUser = {
   name: "Dr. Kritsadapa S.",
   role: "Doctor",
   hospital: "Sirindhorn Memory Clinic",
@@ -50,7 +50,39 @@ const globalStore = globalThis as typeof globalThis & {
 
 const schemaVersion = "octa-analysis-v3-local-private";
 
-export function getConsoleState(): ConsoleState {
+// Three hashes keyed by case id, and one audit list, newest first.
+const shared = { cases: "thermoeye:cases", reviews: "thermoeye:reviews", actions: "thermoeye:actions", audit: "thermoeye:audit" };
+
+export async function getConsoleState(): Promise<ConsoleState> {
+  if (!isSharedStoreConfigured()) return getLocalState();
+  // shortcut: every request loads every case (about 5 KB each), split into one read per case beyond roughly 1,000 cases.
+  const [savedCases, reviews, actionStates, auditEvents] = await runSharedStore(
+    ["HGETALL", shared.cases], ["HGETALL", shared.reviews], ["HGETALL", shared.actions], ["LRANGE", shared.audit, 0, 199],
+  );
+  // null marks a deleted synthetic fixture.
+  const saved = parseHash<CaseRecord | null>(savedCases);
+  const analyzedAt = (item: CaseRecord) => item.analysisMetrics?.visionResult?.timestamp ?? "";
+  return {
+    auditEvents: (auditEvents as string[]).map((event) => JSON.parse(event) as AuditEvent),
+    cases: [
+      ...Object.values(saved).filter((item) => item !== null).map(normalizeCaseRecord).sort((a, b) => analyzedAt(b).localeCompare(analyzedAt(a))),
+      ...cases.filter((item) => !(item.id in saved)).map(metadataOnlyCase),
+    ],
+    reviews: parseHash<ReviewRecord>(reviews),
+    actionStates: parseHash<CaseActionState>(actionStates),
+    sessionUser,
+    schemaVersion,
+    durableCaseIds: [],
+  };
+}
+
+/** HGETALL arrives as [field, value, field, value, ...]. */
+function parseHash<T>(reply: unknown): Record<string, T> {
+  const flat = reply as string[];
+  return Object.fromEntries(flat.flatMap((field, i) => i % 2 ? [] : [[field, JSON.parse(flat[i + 1]) as T]]));
+}
+
+function getLocalState(): ConsoleState {
   globalStore.thermoeyeConsoleState ??= {
     auditEvents: [...initialAuditEvents],
     cases: cases.map(metadataOnlyCase),
@@ -78,29 +110,34 @@ export function getConsoleState(): ConsoleState {
   return globalStore.thermoeyeConsoleState;
 }
 
-export function addAudit(message: string): AuditEvent {
+/** Logs the event and, given a caseId, saves that case's review and action state, or its deletion, with it. */
+export async function addAudit(state: ConsoleState, message: string, caseId?: string): Promise<AuditEvent> {
   const event = {
-    time: new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    // Bangkok, because the server clock is UTC and would log the wrong day before 07:00.
+    time: new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" }),
     message,
   };
 
-  getConsoleState().auditEvents = [event, ...getConsoleState().auditEvents];
-  persistCurrentState();
+  state.auditEvents = [event, ...state.auditEvents];
+  if (!isSharedStoreConfigured()) {
+    persistCurrentState();
+    return event;
+  }
+
+  const commands: Parameters<typeof runSharedStore> = [["LPUSH", shared.audit, JSON.stringify(event)]];
+  if (caseId) {
+    for (const [key, value] of [[shared.reviews, state.reviews[caseId]], [shared.actions, state.actionStates[caseId]]] as const) {
+      commands.push(value ? ["HSET", key, caseId, JSON.stringify(value)] : ["HDEL", key, caseId]);
+    }
+    if (!state.cases.some((item) => item.id === caseId)) {
+      commands.push(cases.some((item) => item.id === caseId) ? ["HSET", shared.cases, caseId, "null"] : ["HDEL", shared.cases, caseId]);
+    }
+  }
+  await runSharedStore(...commands);
   return event;
 }
 
-export function upsertCase(caseRecord: CaseRecord) {
-  const state = getConsoleState();
-  const normalizedCase = metadataOnlyCase(caseRecord);
-  state.cases = [normalizedCase, ...state.cases.filter((item) => item.id !== normalizedCase.id)];
-  return normalizedCase;
-}
-
-export function insertCase(caseRecord: CaseRecord, options?: { approvedDemo?: { source: Buffer; sourceMime: string; mask?: Buffer; maskMime?: string } }): CaseRecord | null {
-  const state = getConsoleState();
+export async function insertCase(state: ConsoleState, caseRecord: CaseRecord, options?: { approvedDemo?: { source: Buffer; sourceMime: string; mask?: Buffer; maskMime?: string } }): Promise<CaseRecord | null> {
   if (state.cases.some((item) => item.id === caseRecord.id)) return null;
   const normalizedCase = metadataOnlyCase(caseRecord);
   if (options?.approvedDemo) {
@@ -119,17 +156,22 @@ export function insertCase(caseRecord: CaseRecord, options?: { approvedDemo?: { 
     void record;
     return normalizedCase;
   }
+  if (isSharedStoreConfigured()) {
+    // HSETNX: another instance may have saved this id since the state was read.
+    const [added] = await runSharedStore(["HSETNX", shared.cases, normalizedCase.id, JSON.stringify(normalizedCase)]);
+    if (added !== 1) return null;
+  }
   state.cases = [normalizedCase, ...state.cases];
   return normalizedCase;
 }
 
 export function persistCurrentState() {
-  const state = getConsoleState();
+  const state = getLocalState();
   persistState({ cases: state.cases, reviews: state.reviews, actionStates: state.actionStates, durableCaseIds: state.durableCaseIds, auditEvents: state.auditEvents });
 }
 
 export function resetApprovedCase(caseId: string) {
-  const state = getConsoleState();
+  const state = getLocalState();
   const removed = removeApprovedCase(caseId, state.auditEvents);
   if (!removed) return false;
   state.cases = state.cases.filter((item) => item.id !== caseId);
@@ -141,7 +183,7 @@ export function resetApprovedCase(caseId: string) {
 
 export function restoreApprovedBackup() {
   const restored = restoreBackup();
-  const state = getConsoleState();
+  const state = getLocalState();
   const restoredIds = new Set(restored.durableCaseIds);
   state.cases = [...restored.cases, ...state.cases.filter((item) => !restoredIds.has(item.id))];
   state.reviews = { ...state.reviews, ...restored.reviews };
@@ -153,18 +195,6 @@ export function restoreApprovedBackup() {
 
 export function loadDurableSnapshot(): PersistedSnapshot | null {
   return getDurableSnapshot();
-}
-
-export function decorateStateCases() {
-  const state = getConsoleState();
-  return state.cases.map(decoratePrivateCase);
-}
-
-export function getDefaultReview(caseId: string, reviewer = "Unassigned"): ReviewRecord {
-  const caseRecord = getConsoleState().cases.find((item) => item.id === caseId);
-  return caseRecord ? defaultCaseReview(caseRecord, reviewer) : {
-    decision: "Pending review", note: "Analysis unavailable.", reviewer, followUpWindow: "Routine", updatedAt: "Not reviewed",
-  };
 }
 
 export function validateReviewInput(input: unknown): { ok: true; review: ReviewRecord } | { ok: false; message: string } {
@@ -195,7 +225,7 @@ export function validateReviewInput(input: unknown): { ok: true; review: ReviewR
       decision,
       followUpWindow,
       note: note.trim(),
-      reviewer: getConsoleState().sessionUser.name,
+      reviewer: sessionUser.name,
       // Keep persisted review metadata ASCII-stable so the bundled PDF writer
       // cannot silently corrupt locale-specific (for example Thai) month names.
       updatedAt: new Date().toISOString(),

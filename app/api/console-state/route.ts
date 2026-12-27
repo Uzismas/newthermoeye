@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { decorateStateCases, getConsoleState, noStoreHeaders, requireConsoleSession } from "@/features/clinical-console/server/store";
+import { decoratePrivateCase } from "@/features/clinical-console/server/persistence";
+import { getConsoleState, noStoreHeaders, requireConsoleSession } from "@/features/clinical-console/server/store";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
   const sessionError = requireConsoleSession(request);
   if (sessionError) return sessionError;
 
-  const state = getConsoleState();
+  const state = await getConsoleState();
 
   return NextResponse.json({
     auditEvents: state.auditEvents,
-    cases: decorateStateCases(),
+    cases: state.cases.map(decoratePrivateCase),
     reviews: state.reviews,
     actionStates: state.actionStates,
   }, { headers: noStoreHeaders() });
