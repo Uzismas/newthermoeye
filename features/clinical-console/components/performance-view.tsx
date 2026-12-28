@@ -29,7 +29,7 @@ function Body({ subview }: { subview: string }) {
   const v = E.vessel, f = E.faz, px = E.pixels;
   if (subview === "metrics") {
     return <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="Measured" title="Every ROSE-O test image vs the expert labels" badge="Real data" />
+      <PanelHeader title="Every ROSE-O test image vs the expert labels" badge="Real data" />
       <div className="demo-table-wrap"><table className="case-table">
         <thead><tr className="case-row table-head">{["Image", "Pixel accuracy", "Vessel Dice", "Sensitivity", "Specificity", "FAZ Dice", "FAZ AI / expert (mm²)"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead>
         <tbody>{E.perImage.map(({ id, accuracy, dice, sensitivity, specificity, fazDice, faz, expertFaz }) => <tr className="case-row" key={id}>
@@ -41,7 +41,7 @@ function Body({ subview }: { subview: string }) {
   }
   if (subview === "calibration") {
     return <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="FAZ measurement" title="AI FAZ area vs expert-drawn FAZ" badge="Real data" />
+      <PanelHeader title="AI FAZ area vs expert-drawn FAZ" badge="Real data" />
       <div className="metrics-grid">
         <Metric label="FAZ Dice" value={f.dice.toFixed(2)} note="Overlap with expert FAZ" tone="green" />
         <Metric label="Mean area error" value={`${f.maeMm2} mm²`} note="|AI − expert|" />
@@ -60,7 +60,7 @@ function Body({ subview }: { subview: string }) {
   if (subview === "error-analysis") {
     const mismatch = E.perImage.filter((r) => r.band !== r.expertBand);
     return <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="Error analysis" title="Where the model is wrong" badge="Real data" />
+      <PanelHeader title="Where the model is wrong" badge="Real data" />
       <div className="ec-grid">
         <ChartCard title="Vessel pixels, threshold 0.5" takeaway={`${pct(px.fn / (px.tp + px.fn))} of vessel pixels missed; ${pct(px.fp / (px.fp + px.tn))} of background marked as vessel.`}>
           <ConfusionMatrix tp={px.tp} fn={px.fn} fp={px.fp} tn={px.tn} labels={["Vessel", "Background"]} />
@@ -78,7 +78,7 @@ function Body({ subview }: { subview: string }) {
   }
   if (subview === "drift") {
     return <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="Stability" title="Same image, same answer" badge="Real data" />
+      <PanelHeader title="Same image, same answer" badge="Real data" />
       <div className="metrics-grid">
         <Metric label="Runs" value={String(REPEAT_RUNS)} note={`${ROSE_IMAGES} images × 5 uploads`} />
         <Metric label="Identical vessel masks" value={`${REPEAT_RUNS} / ${REPEAT_RUNS}`} note="Pixel-for-pixel" tone="green" />
@@ -89,7 +89,7 @@ function Body({ subview }: { subview: string }) {
   }
   if (subview === "version-history") {
     return <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="Provenance" title="What is running" badge="Recorded" />
+      <PanelHeader title="What is running" badge="Recorded" />
       <dl className="prov-list">
         <div><dt>Vessel model</dt><dd>ONNX U-Net, one pass for vessels, FAZ and scan size, sha256 {B.modelSha.slice(0, 12)}…</dd></div>
         <div><dt>Training data</dt><dd>{B.trainImages.toLocaleString("en-US")} images: ROSSA, OCTA-500, OCTAGON and ROSE-O; 3 and 6 mm scans. about 600 ROSSA labels were drawn with a segmentation tool (SAM), not by hand</dd></div>
@@ -101,7 +101,7 @@ function Body({ subview }: { subview: string }) {
   }
   return <>
     <section className="panel" role="tabpanel">
-      <PanelHeader eyebrow="Held-out images" title="AI vs expert, new model vs previous model" badge="Real data" />
+      <PanelHeader title="AI vs expert, new model vs previous model" badge="Real data" />
       <div className="metrics-grid">
         <Metric label="Main vessel Dice" value={average(MAIN, (r) => r.dice).toFixed(3)} note={`Previous model ${average(MAIN, (r) => r.oldDice).toFixed(3)} · ${total(MAIN)} images`} tone="green" />
         <Metric label="Fine vessel Dice" value={v.dice.toFixed(3)} note={`Previous model ${FINE[0].oldDice.toFixed(3)} · ${ROSE_IMAGES} images`} />
@@ -119,7 +119,7 @@ function Body({ subview }: { subview: string }) {
       <FazTable />
     </section>
     <section className="panel">
-      <PanelHeader eyebrow="Fine vessels" title="Pixel detail on ROSE-O" badge="Real data" />
+      <PanelHeader title="Pixel detail on ROSE-O" badge="Real data" />
       <div className="ec-grid">
         <ChartCard title="ROC curve (vessel pixels)" takeaway="Dot = threshold 0.5 used by the app."><RocChart points={E.roc.map(([fpr, tpr]) => ({ fpr, tpr }))} auc={v.auc} op={E.rocAtThreshold} /></ChartCard>
         <ChartCard title="Pixel scores" takeaway={`Pixel AUC ${v.auc.toFixed(3)}, Dice ${v.dice.toFixed(3)}.`}>
@@ -140,9 +140,9 @@ function FazTable() {
 
 export function PerformanceView({ subview = "overview", onSubviewChange }: { subview?: string; onSubviewChange?: (sub: string) => void; demo?: boolean }) {
   return <section className="view active" aria-labelledby="performance-title">
-    <SectionHeading eyebrow="Measured results" title="Model Performance" note={`Live model on ${B.testImages} held-out real OCTA images from 4 public datasets`} />
+    <SectionHeading title="Model Performance" note={`Live model on ${B.testImages} held-out real OCTA images from 4 public datasets`} />
     <div className="tab-strip" role="tablist" aria-label="Performance sections">{PERF_TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={subview === tab.id} className={subview === tab.id ? "active" : ""} onClick={() => onSubviewChange?.(tab.id)}>{tab.label}</button>)}</div>
     <Body subview={subview} />
-    <section className="panel"><PanelHeader eyebrow="Scope" title="What these numbers mean" badge="Research only" /><p>These are segmentation and measurement results against expert labels: how well the AI finds vessels and the FAZ. They are not Alzheimer diagnosis accuracy; that needs scans from people with a known diagnosis.</p></section>
+    <section className="panel"><PanelHeader title="What these numbers mean" badge="Research only" /><p>These are segmentation and measurement results against expert labels: how well the AI finds vessels and the FAZ. They are not Alzheimer diagnosis accuracy; that needs scans from people with a known diagnosis.</p></section>
   </section>;
 }

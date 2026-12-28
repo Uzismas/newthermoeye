@@ -38,7 +38,6 @@ export function ReportView({
   return (
     <section className="view active" aria-labelledby="report-title">
       <SectionHeading
-        eyebrow="Report release"
         title="Research report preview"
         note={isApproved ? "Doctor approval is complete. The PDF is ready for download." : !releasable ? "Preview only. This image has no measured result, so there is no PDF to release." : "Preview only. Review and approve this case before downloading or releasing the PDF."}
       />
@@ -47,7 +46,6 @@ export function ReportView({
         <article className="panel report-document" aria-labelledby="report-document-title">
           <div className="report-header">
             <div>
-              <p className="eyebrow">Eyezheimer research measurement report</p>
               <h2 id="report-document-title">{selectedCase.id}</h2>
             </div>
             <span className={`risk-chip ${riskTone[selectedCase.riskLevel]}`}>
@@ -171,7 +169,7 @@ export function ReportView({
         </article>
 
         <section className="panel report-actions" aria-labelledby="report-actions-title">
-          <PanelHeader eyebrow="Controls" title="Report actions" badge="Audit logged" />
+          <PanelHeader title="Report actions" badge="Audit logged" />
           <div className="checklist">
             <div className="check-item hold"><strong>Disease classifier unavailable</strong><span>Indeterminate; disease risk and confidence N/A</span></div>
             <div className="check-item pass"><strong>Research provenance attached</strong><span>{metrics?.visionResult?.engine ?? "Synthetic fixture"}</span></div>

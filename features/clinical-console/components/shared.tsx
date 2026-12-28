@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 
 export function SectionHeading({
-  eyebrow,
   title,
   note,
   actions,
 }: {
-  eyebrow: string;
   title: ReactNode;
   note: string;
   actions?: ReactNode;
@@ -14,7 +12,6 @@ export function SectionHeading({
   return (
     <div className="section-heading">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
       </div>
       <div className="section-side">
@@ -26,12 +23,10 @@ export function SectionHeading({
 }
 
 export function PanelHeader({
-  eyebrow,
   title,
   badge,
   badgeTone,
 }: {
-  eyebrow: string;
   title: string;
   badge: string;
   badgeTone?: "warning" | "secure";
@@ -39,7 +34,6 @@ export function PanelHeader({
   return (
     <div className="panel-header">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
         <h2>{title}</h2>
       </div>
       <span className={`badge ${badgeTone ?? ""}`}>{badge}</span>

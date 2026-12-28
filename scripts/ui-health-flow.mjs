@@ -14,7 +14,7 @@ let serverOutput = "";
 let ws;
 
 const pages = [
-  { label: "dashboard", control: "Dashboard", waitForText: "Retinal vessel review run" },
+  { label: "dashboard", control: "Dashboard", waitForText: "Research Operations Status" },
   { label: "upload", control: "Upload New Scan", waitForText: "Case intake and upload" },
   { label: "patients", control: "Patients", waitForText: "Patients" },
   { label: "analysis", control: "Analysis Results", waitForText: "Analysis Result" },
@@ -78,7 +78,7 @@ try {
 
   await sleep(600);
   await submitLogin(cdp);
-  await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
+  await waitFor(cdp, `document.body.innerText.includes("Research Operations Status")`);
   await cdp.send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });

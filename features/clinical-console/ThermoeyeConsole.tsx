@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useAiStatus } from "./components/ai-status";
 import { AnalysisView } from "./components/analysis-view";
@@ -517,36 +517,31 @@ function PatientsView({ cases, onCaseSelect, demo = false }: { cases: CaseRecord
     <section className="view active" aria-labelledby="patients-title">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Patient registry</p>
           <h1 id="patients-title">Patients</h1>
         </div>
         <p className="section-note">One card per case in this workspace. De-identification is not verified.</p>
       </div>
 
-      <div className="patient-grid">
-        {cases.map((caseRecord) => (
-          <article className="panel patient-card" key={caseRecord.id}>
-            <div className="patient-avatar" aria-hidden="true">
-              {caseRecord.sex}
-            </div>
-            <div>
-              <h2>{caseRecord.id.replace("TE", "PT")}</h2>
-              <p>{caseRecord.age} years · {caseRecord.sex === "F" ? "Female" : "Male"} · {caseRecord.scanType} {caseRecord.eye}</p>
-            </div>
-            {(() => {
-              const stage = caseStage(caseRecord);
-              const density = caseRecord.analysisMetrics?.vesselDensity;
-              return stage === "measured" && density != null
-                ? <span className="status-pill">Vessel density {formatPercent(density)}</span>
-                : demo ? <span className="status-pill">Vessel density {formatPercent(simulatedMetrics(caseRecord.id).vesselDensity)} · simulated</span>
-                : <span className="status-pill pending">{stage === "blocked" ? "Blocked by quality gate" : "Not analysed yet"}</span>;
-            })()}
-            <button className="open-analysis" type="button" onClick={() => onCaseSelect(caseRecord.id)}>
-              Open analysis
-              <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </article>
-        ))}
+      <div className="panel table-scroll">
+        <table className="data-table">
+          <caption className="visually-hidden">Cases in this workspace</caption>
+          <thead><tr><th scope="col">Patient</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Scan</th><th scope="col">Result</th><th scope="col"><span className="visually-hidden">Open</span></th></tr></thead>
+          <tbody>{cases.map((caseRecord) => {
+            const stage = caseStage(caseRecord), density = caseRecord.analysisMetrics?.vesselDensity;
+            return (
+              <tr key={caseRecord.id}>
+                <th scope="row">{caseRecord.id.replace("TE", "PT")}</th>
+                <td>{caseRecord.age}</td>
+                <td>{caseRecord.sex === "F" ? "Female" : "Male"}</td>
+                <td>{caseRecord.scanType} {caseRecord.eye}</td>
+                <td>{stage === "measured" && density != null ? `Vessel density ${formatPercent(density)}`
+                  : demo ? `Vessel density ${formatPercent(simulatedMetrics(caseRecord.id).vesselDensity)} (simulated)`
+                  : stage === "blocked" ? "Blocked by quality gate" : "Not analysed yet"}</td>
+                <td><button className="link-button" type="button" onClick={() => onCaseSelect(caseRecord.id)} aria-label={`Open analysis of ${caseRecord.id}`}>Open analysis</button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
       </div>
     </section>
   );
@@ -665,7 +660,6 @@ function SettingsView() {
     <section className="view active" aria-labelledby="settings-title">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Workspace settings</p>
           <h1 id="settings-title">Settings</h1>
         </div>
         <p className="section-note">Research prototype settings and case storage.</p>
@@ -675,7 +669,6 @@ function SettingsView() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Saved cases</p>
               <h2>Case storage</h2>
             </div>
           </div>
@@ -687,7 +680,6 @@ function SettingsView() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Analysis scope</p>
               <h2>Research measurements</h2>
             </div>
           </div>

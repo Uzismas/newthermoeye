@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { formatPercent, getCaseClassification, getClinicalResultLabel } from "../clinical-analysis";
 import { isSyntheticCase } from "../analysis-presentation";
 import { demoCases, demoOps, type DemoCase } from "../demo-data";
@@ -54,69 +53,33 @@ export function DashboardView({
   const simulatedRows = demo && need > 0 ? demoCases.slice(-need).reverse() : [];
 
   const metrics = [
-    { label: "Cases in workspace", value: String(total), caption: demo ? "Simulated workspace totals" : `${synthetic} synthetic reference cases`, tone: "blue", bars: null },
-    { label: "Measured cases", value: String(measuredCases.length), caption: "Vessel segmentation completed", tone: "green", bars: demo ? demoCases.slice(-6).map((c) => c.vesselDensity) : densities.slice(-6) },
-    { label: "Mean vessel density", value: meanDensity == null ? "N/A" : formatPercent(meanDensity), caption: "Across measured cases", tone: "orange", bars: null },
-    { label: "Quality blocked", value: String(blocked), caption: "Need a clearer rescan", tone: "purple", bars: null },
+    { label: "Cases in workspace", value: String(total), caption: demo ? "Simulated workspace totals" : `${synthetic} synthetic reference cases` },
+    { label: "Measured cases", value: String(measuredCases.length), caption: "Vessel segmentation completed" },
+    { label: "Mean vessel density", value: meanDensity == null ? "N/A" : formatPercent(meanDensity), caption: "Across measured cases" },
+    { label: "Quality pass rate", value: evaluated ? `${pct(measuredCases.length, evaluated)}%` : "N/A", caption: `${blocked} of ${evaluated} blocked` },
+    { label: "Reviews waiting", value: String(waitingReview), caption: "Measured, no decision yet" },
   ];
 
   return (
     <section className="view active" aria-labelledby="dashboard-title">
       <SectionHeading
-        eyebrow="OCTA vessel research workflow"
-        title={<span id="dashboard-title">Welcome back, {reviewer}</span>}
+        title={<span id="dashboard-title">Dashboard</span>}
         note="Vessel-segmentation research view. Disease classification is not available; every report needs a reviewer decision."
+        actions={<>
+          <button className="ghost-button" type="button" onClick={() => onNavigate("tasks")}>Open Task Manager</button>
+          <button className="primary-button" type="button" onClick={() => onNavigate("cases")}>New scan</button>
+        </>}
       />
 
-      <section className="ops-hero dashboard-ops" aria-labelledby="dashboard-ops-title">
-        <div className="ops-hero-copy">
-          <p className="eyebrow">Research workspace</p>
-          <h2 id="dashboard-ops-title">Retinal vessel review run</h2>
-          <p>Check image quality, review the vessel map and density for each measured case, then record a decision before any report is released.</p>
-          <div className="ops-actions">
-            <button className="primary-button" type="button" onClick={() => onNavigate("tasks")}>
-              Open Task Manager
-            </button>
-            <button className="ghost-button" type="button" onClick={() => onNavigate("cases")}>
-              Queue new scan
-            </button>
-          </div>
-        </div>
-        <div className="ops-status-grid" aria-label="Research run status">
-          <span>
-            <strong>{waitingReview}</strong>
-            <em>Reviews waiting</em>
-            <small>Measured, no decision yet</small>
-          </span>
-          <span>
-            <strong>{evaluated ? `${pct(measuredCases.length, evaluated)}%` : "N/A"}</strong>
-            <em>Quality pass rate</em>
-            <small>{evaluated} image{evaluated === 1 ? "" : "s"} evaluated</small>
-          </span>
-          <span>
-            <strong>VD</strong>
-            <em>Measured marker</em>
-            <small>Vessel density from the U-Net mask</small>
-          </span>
-          <span>
-            <strong>0</strong>
-            <em>Reports without review</em>
-            <small>Release gate enforced</small>
-          </span>
-        </div>
-      </section>
-
-      <div className="metrics-grid">
-        {metrics.map((metric, index) => (
-          <article className={`metric metric-${metric.tone}`} key={metric.label}>
-            <span className="metric-icon" aria-hidden="true">{["▣", "☷", "⌾", "▤"][index]}</span>
-            <span>{metric.label}</span>
-            <strong>{metric.value}</strong>
+      <dl className="summary-strip" aria-label="Workspace summary">
+        {metrics.map((metric) => (
+          <div key={metric.label}>
+            <dt>{metric.label}</dt>
+            <dd>{metric.value}</dd>
             <small>{metric.caption}</small>
-            {metric.bars && metric.bars.length > 0 ? <MetricBars tone={metric.tone} values={metric.bars} /> : null}
-          </article>
+          </div>
         ))}
-      </div>
+      </dl>
 
       <StatusDashboard
         total={total}
@@ -131,27 +94,15 @@ export function DashboardView({
         demo={demo}
       />
 
-      <div className="dashboard-main-grid">
-        <section className="panel queue-panel" aria-labelledby="queue-title">
-          <PanelHeader eyebrow="Recent analysis" title="Recent Analyses" badge={`${recent.length + simulatedRows.length} of ${total}`} />
-          <CaseTable cases={recent} simulated={simulatedRows} selectedCaseId={selectedCase.id} onCaseSelect={onCaseSelect} />
-          <div className="panel-link-row">
-            <button className="text-button" type="button" onClick={() => onNavigate("analysis")}>Go to Analysis Results</button>
-            <button className="text-button" type="button" onClick={() => onNavigate("patients")}>View all {total} cases</button>
-          </div>
-        </section>
+      <section className="panel queue-panel" aria-labelledby="queue-title">
+        <PanelHeader title="Recent Analyses" badge={`${recent.length + simulatedRows.length} of ${total}`} />
+        <CaseTable cases={recent} simulated={simulatedRows} selectedCaseId={selectedCase.id} onCaseSelect={onCaseSelect} />
+        <div className="panel-link-row">
+          <button className="ghost-button" type="button" onClick={() => onNavigate("analysis")}>Go to Analysis Results</button>
+          <button className="ghost-button" type="button" onClick={() => onNavigate("patients")}>View all {total} cases</button>
+        </div>
+      </section>
 
-        <UploadShortcut onNavigate={() => onNavigate("cases")} />
-
-        <section className="panel distribution-panel" aria-labelledby="status-dist-title">
-          <PanelHeader eyebrow="Analysis status" title="Analysis Status Mix" badge={`${total} cases`} />
-          <StatusDonut measured={measuredCases.length} blocked={blocked} notEvaluated={notEvaluated} />
-          <p className="panel-footnote">Disease risk distribution is not shown: no disease classifier is connected.</p>
-        </section>
-      </div>
-
-      <div className="dashboard-main-grid secondary">
-        <AiInsightCard />
         <ActiveCasePanel
             selectedCase={selectedCase}
             selectedReview={selectedReview}
@@ -160,19 +111,7 @@ export function DashboardView({
             onOpenAnalysis={() => onNavigate("analysis")}
             onPreviewReport={onPreviewReport}
           />
-      </div>
     </section>
-  );
-}
-
-function MetricBars({ tone, values }: { tone: string; values: number[] }) {
-  const max = Math.max(...values, 1);
-  return (
-    <div className={`metric-bars ${tone}`} aria-hidden="true">
-      {values.map((value, index) => (
-        <i style={{ "--bar": `${Math.max(8, (value / max) * 100)}%` } as CSSProperties} key={index} />
-      ))}
-    </div>
   );
 }
 
@@ -227,17 +166,17 @@ function StatusDashboard({
 
   return (
     <section className="panel status-dashboard" aria-labelledby="status-dashboard-title">
-      <PanelHeader eyebrow="Status dashboard" title="Research Operations Status" badge={demo ? "Simulated" : "Live data"} badgeTone={demo ? "warning" : "secure"} />
+      <PanelHeader title="Research Operations Status" badge={demo ? "Simulated" : "Live data"} badgeTone={demo ? "warning" : "secure"} />
       <div className="ec-grid">
         <ChartCard title="Case pipeline" takeaway={`${pct(measured, Math.max(total, 1))}% of cases reach a measured result.`}>
           <HBars label="Case pipeline" rows={pipeline} max={Math.max(total, 1)} />
         </ChartCard>
         <ChartCard title="Outcome by eye" takeaway={mostBlocked.blocked ? `${mostBlocked.eye} scans are blocked most often (${mostBlocked.blocked} of ${mostBlocked.measured + mostBlocked.blocked}).` : "No scan has been blocked."}
-          legend={<><LegendItem color={chartColor.deep} label="Measured" /><LegendItem color={chartColor.amber} label="Blocked" /><LegendItem color="#c5d3e2" label="Not evaluated" /></>}>
+          legend={<><LegendItem color={chartColor.deep} label="Measured" /><LegendItem color={chartColor.amber} label="Blocked" /><LegendItem color="#b9c3cc" label="Not evaluated" /></>}>
           <StackedBars label="Analysis outcome by eye" rows={eyes.map((r) => ({ name: r.eye, segs: [
             { n: r.measured, color: chartColor.deep, title: "Measured" },
             { n: r.blocked, color: chartColor.amber, title: "Blocked" },
-            { n: Math.max(0, r.n - r.measured - r.blocked), color: "#c5d3e2", title: "Not evaluated" },
+            { n: Math.max(0, r.n - r.measured - r.blocked), color: "#b9c3cc", title: "Not evaluated" },
           ] }))} />
         </ChartCard>
         <ChartCard title="Queue status" takeaway="Share of cases at each gate. Amber needs attention.">
@@ -250,31 +189,6 @@ function StatusDashboard({
         </p>
       ) : null}
     </section>
-  );
-}
-
-function StatusDonut({ measured, blocked, notEvaluated }: { measured: number; blocked: number; notEvaluated: number }) {
-  const total = measured + blocked + notEvaluated;
-  const a = total ? (measured / total) * 100 : 0;
-  const b = total ? a + (blocked / total) * 100 : 0;
-  const share = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : "0%");
-  return (
-    <div className="risk-donut-wrap">
-      <div
-        className="donut-chart"
-        role="img"
-        aria-label={`Analysis status: ${measured} measured, ${blocked} blocked, ${notEvaluated} not evaluated`}
-        style={{ background: `radial-gradient(circle at center, #ffffff 0 54%, transparent 55%), conic-gradient(${chartColor.deep} 0 ${a}%, ${chartColor.amber} ${a}% ${b}%, #c5d3e2 ${b}% 100%)` }}
-      >
-        <strong>{total}</strong>
-        <span>Cases</span>
-      </div>
-      <div className="donut-legend">
-        <span><i className="dot" style={{ background: chartColor.deep }} /> Measured <strong>{measured} ({share(measured)})</strong></span>
-        <span><i className="dot" style={{ background: chartColor.amber }} /> Blocked <strong>{blocked} ({share(blocked)})</strong></span>
-        <span><i className="dot neutral-dot" /> Not evaluated <strong>{notEvaluated} ({share(notEvaluated)})</strong></span>
-      </div>
-    </div>
   );
 }
 
@@ -312,7 +226,7 @@ function CaseTable({
               >
                 <strong>{caseRecord.id}</strong>
                 <small>
-                  {isSyntheticCase(caseRecord) ? "Synthetic · " : ""}{caseRecord.scanType} {caseRecord.eye}
+                  {isSyntheticCase(caseRecord) ? "Synthetic, " : ""}{caseRecord.scanType} {caseRecord.eye}
                 </small>
               </button>
             </td>
@@ -331,9 +245,9 @@ function CaseTable({
         ))}
         {simulated.map((c) => (
           <tr className="case-row" key={c.id}>
-            <td><strong>{c.id}</strong><small>Simulated · OCTA {c.eye}</small></td>
+            <td><strong>{c.id}</strong><small>Simulated, OCTA {c.eye}</small></td>
             <td>{c.vesselDensity}%</td>
-            <td><span className="status-pill">passed {Math.round(c.confidence * 100)}%</span></td>
+            <td><span className="status-pill">Passed {Math.round(c.confidence * 100)}%</span></td>
             <td><span className={`status-pill ${c.status === "Report ready" ? "" : "pending"}`}>{c.status}</span></td>
           </tr>
         ))}
@@ -361,7 +275,7 @@ function ActiveCasePanel({
 
   return (
     <section className="panel active-case" aria-labelledby="active-case-title">
-      <PanelHeader eyebrow="Review workflow" title="Selected Case Review" badge="Research only" />
+      <PanelHeader title="Selected Case Review" badge="Research only" />
 
       <div className={`case-alert ${selectedCase.riskLevel}`}>
         <strong>
@@ -370,33 +284,14 @@ function ActiveCasePanel({
         <span>{classification.finding}</span>
       </div>
 
-      <div className="case-focus">
-        <div className="assessment-copy"><strong>Vessel segmentation only</strong><small>Disease classifier unavailable — indeterminate</small></div>
-        <div className="case-summary">
-          <dl>
-            <div>
-              <dt>Case code</dt>
-              <dd>{selectedCase.id}</dd>
-            </div>
-            <div>
-              <dt>Patient context</dt>
-              <dd>{selectedCase.context}</dd>
-            </div>
-            <div>
-              <dt>Measurement engine</dt>
-              <dd>{selectedCase.analysisMetrics?.visionResult?.engine ?? (isSyntheticCase(selectedCase) ? "Synthetic fixture" : "Unavailable")}</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      <div className="decision-strip">
-        <span>Vessel density: {selectedCase.analysisMetrics?.vesselDensity != null ? formatPercent(selectedCase.analysisMetrics.vesselDensity) : "N/A"}</span>
-        <span>{selectedCase.density}</span>
-        <span>{classification.label}</span>
-        <span>{selectedReview.decision}</span>
-        <span>{selectedReview.followUpWindow}</span>
-      </div>
+      <dl className="fact-list">
+        <div><dt>Case code</dt><dd>{selectedCase.id}</dd></div>
+        <div><dt>Patient context</dt><dd>{selectedCase.context}</dd></div>
+        <div><dt>Vessel density</dt><dd>{selectedCase.analysisMetrics?.vesselDensity != null ? formatPercent(selectedCase.analysisMetrics.vesselDensity) : "N/A"}</dd></div>
+        <div><dt>Measurement engine</dt><dd>{selectedCase.analysisMetrics?.visionResult?.engine ?? (isSyntheticCase(selectedCase) ? "Synthetic fixture" : "Unavailable")}</dd></div>
+        <div><dt>Decision</dt><dd>{selectedReview.decision}</dd></div>
+        <div><dt>Follow-up</dt><dd>{selectedReview.followUpWindow}</dd></div>
+      </dl>
 
       <DoctorReviewPanel
         currentReview={selectedReview}
@@ -445,7 +340,6 @@ function DoctorReviewPanel({
     >
       <div className="review-form-header">
         <div>
-          <p className="eyebrow">Doctor review</p>
           <h3>Clinical decision record</h3>
         </div>
         <span className="badge">{currentReview.updatedAt}</span>
@@ -486,35 +380,5 @@ function DoctorReviewPanel({
         Save review decision
       </button>
     </form>
-  );
-}
-
-function UploadShortcut({ onNavigate }: { onNavigate: () => void }) {
-  return (
-    <section className="panel upload-shortcut" aria-labelledby="upload-shortcut-title">
-      <PanelHeader eyebrow="Upload New OCTA Scan" title="Upload New OCTA Scan" badge="Raster images" />
-      <button className="dropzone compact" type="button" onClick={onNavigate}>
-        <span className="drop-mark" aria-hidden="true" />
-        <strong>Open the upload form</strong>
-        <small>JPG, PNG, WebP or TIFF, up to 4 MB</small>
-      </button>
-      <button className="primary-button wide" type="button" onClick={onNavigate}>New scan</button>
-    </section>
-  );
-}
-
-function AiInsightCard() {
-  return (
-    <section className="panel ai-insight-card" aria-labelledby="ai-insight-title">
-      <PanelHeader eyebrow="Clinical guardrails" title="Measurement Safety" badge="Research only" />
-      <p>
-        Disease status remains indeterminate. Image quality and modality gates control whether research measurements are available. Report approval records a review decision and does not establish clinical validation.
-      </p>
-      <div className="insight-benefits">
-        <span>Research measurements</span>
-        <span>Doctor approval</span>
-        <span>Recorded provenance</span>
-      </div>
-    </section>
   );
 }
