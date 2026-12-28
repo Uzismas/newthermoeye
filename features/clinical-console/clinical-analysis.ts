@@ -67,7 +67,7 @@ export function normalizeCaseRecord(c: CaseRecord): CaseRecord {
   return {
     ...c, analysisMetrics: metrics, clinicalClassification: classification,
     riskLevel: "indeterminate", riskScore: null, confidence: null,
-    qualityLabel: `${v.qualityStatus ?? "not_evaluated"} ${formatPercent(v.qualityScore)}`,
+    qualityLabel: v.qualityStatus === "passed" || v.qualityStatus === "blocked" ? `${v.qualityStatus === "passed" ? "Passed" : "Blocked"} ${formatPercent(v.qualityScore)}` : "Not evaluated",
     status: v.analysisStatus === "measured" ? "Research measurement completed" : classification.kind === "quality_blocked" ? "Rescan needed" : "Analysis unavailable",
     density: `Vessel segmentation measurement ${formatPercent(v.vesselDensity)}`,
     heatmap: "Disease heatmap unavailable", note: classification.finding,

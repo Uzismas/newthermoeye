@@ -90,7 +90,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           </div>
           </section>
         )}
-        <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} badge={simulated && !measured ? "Simulated" : measured ? "percent_0_100" : "Unavailable"} />
+        <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} badge={simulated && !measured ? "Simulated" : measured ? "Measured" : "Unavailable"} />
       </div>
       {faz != null && result?.alzheimerFazZ != null ? (
         <AlzheimerRiskPercentCard estimate={estimateAlzheimerRisk(selectedCase.age, result.alzheimerFazZ)} age={selectedCase.age} fazAreaMm2={faz} fazZ={result.alzheimerFazZ} />
@@ -125,7 +125,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
             const hidden = rows.filter(([, v]) => empty(v));
             return <>
               <dl className="prov-list">{shown.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-              {hidden.length ? <details className="prov-more"><summary>{hidden.length} fields not recorded for this image</summary><dl className="prov-list">{hidden.map(([label]) => <div key={label}><dt>{label}</dt><dd>Not recorded</dd></div>)}</dl></details> : null}
+              {hidden.length ? <details className="prov-more"><summary>{hidden.length} {hidden.length === 1 ? "field" : "fields"} not recorded for this image</summary><dl className="prov-list">{hidden.map(([label]) => <div key={label}><dt>{label}</dt><dd>Not recorded</dd></div>)}</dl></details> : null}
             </>;
           })()}
         </section>

@@ -1728,10 +1728,15 @@ dd {
 }
 
 .consent-box {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
+  margin: 14px 0;
+}
+
+.consent-note {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .consent-box label {
@@ -1748,8 +1753,9 @@ dd {
 }
 
 .consent-box input {
-  width: 16px;
-  min-height: 16px;
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
 .two-column,
@@ -2403,7 +2409,6 @@ dd {
   .analysis-grid.four,
   .analysis-footer-grid,
   .form-grid,
-  .consent-box,
   .review-controls,
   .report-summary dl,
   .report-visuals,

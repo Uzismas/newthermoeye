@@ -76,6 +76,11 @@ assert.equal(new Set(dicomUids.flat()).size, 6, "similar case ids give different
 const dashboard = render(DashboardView, { cases: [measured], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} });
 assert.doesNotMatch(dashboard, /risk-meter|1,248|High Risk|Confidence 88|92%/);
 assert.match(dashboard, /Measured cases<\/span><strong>1<\/strong>/);
+// The chart sentence follows the data: it used to say "OU scans are blocked most often" with nothing blocked.
+assert.match(dashboard, /No scan has been blocked/);
+assert.doesNotMatch(dashboard, /blocked most often|not_evaluated/);
+const blockedLeft = normalizeCaseRecord({ ...measured, id: "TE-TEST-2", eye: "OS", analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, analysisStatus: "quality_blocked", qualityStatus: "blocked" })) });
+assert.match(render(DashboardView, { cases: [measured, blockedLeft], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} }), /OS scans are blocked most often \(1 of 1\)/);
 for (const html of [render(InsightsView, {}), render(GovernanceView, { auditEvents: [] })]) {
   assert.match(html, /N\/A/);
   assert.doesNotMatch(html, /28,541|0\.82|0\.47|0\.85|3,214|11\.3%/);

@@ -24,7 +24,7 @@ export function buildDicomExport(caseRecord: CaseRecord) {
     element("0008", "0016", "UI", secondaryCaptureSopClass),
     element("0008", "0018", "UI", uid),
     element("0008", "0060", "CS", "OT"),
-    element("0008", "1030", "LO", "Thermoeye de-identified OCTA screening export"),
+    element("0008", "1030", "LO", "Thermoeye OCTA research metadata export"),
     element("0010", "0010", "PN", "ANONYMIZED"),
     element("0010", "0020", "LO", caseRecord.id),
     element("0010", "0030", "DA", "19000101"),

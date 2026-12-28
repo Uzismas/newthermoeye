@@ -507,7 +507,7 @@ function PatientsView({ cases, onCaseSelect, demo = false }: { cases: CaseRecord
           <p className="eyebrow">Patient registry</p>
           <h1 id="patients-title">Patients</h1>
         </div>
-        <p className="section-note">De-identified screening queue scoped to Bangkok Neurology Hospital.</p>
+        <p className="section-note">One card per case in this workspace. De-identification is not verified.</p>
       </div>
 
       <div className="patient-grid">
@@ -662,14 +662,11 @@ function SettingsView() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <p className="eyebrow">Tenant</p>
-              <h2>Hospital configuration</h2>
+              <p className="eyebrow">Saved cases</p>
+              <h2>Case storage</h2>
             </div>
-            <span className="badge secure">Active</span>
           </div>
           <div className="settings-list">
-            <span><strong>Hospital</strong><em>Bangkok Neurology Hospital</em></span>
-            <span><strong>Region</strong><em>Thailand pilot</em></span>
             <span><strong>Retention</strong><em>Until deleted when shared storage is connected; otherwise until the server restarts</em></span>
           </div>
         </section>
@@ -680,7 +677,6 @@ function SettingsView() {
               <p className="eyebrow">Analysis scope</p>
               <h2>Research measurements</h2>
             </div>
-            <span className="badge">2026.05</span>
           </div>
           <div className="settings-list">
             <span><strong>Disease classification</strong><em>Unavailable; indeterminate</em></span>
