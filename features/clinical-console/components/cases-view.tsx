@@ -29,6 +29,7 @@ export function CasesView({
   const [localError, setLocalError] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const analyzingRef = useRef(false);
+  const askedSize = useRef<File | null>(null);
   const [progress, setProgress] = useState<{ current: number; total: number; file: File } | null>(null);
 
   function onFilesPicked(picked: FileList | null) {
@@ -37,9 +38,16 @@ export function CasesView({
     else if (picked?.[0]) onFileSelected(`${picked[0].name} selected`);
   }
 
+  // A scan wider than the AI can size: ask once, and keep the vessel results if the size is not known.
+  function askScanSize(file: File, caseRecord: CaseRecord) {
+    if (caseRecord.analysisMetrics?.visionResult?.scanSizeSource !== "too_wide" || askedSize.current === file) return;
+    askedSize.current = file;
+    throw new Error("This scan looks wider than 6 mm, and the AI only recognises 3 and 6 mm. Under Scan size, choose the size printed by the OCTA device, then analyze again. If you do not know it, analyze again without a size: vessels are measured, but FAZ area and the index are not.");
+  }
+
   // Several images at once: analyse and save them one by one so a bad file never blocks the rest.
   async function runBatch(files: File[], base: Omit<DemoCaseInput, "caseCode">) {
-    let measured = 0, blocked = 0;
+    let measured = 0, blocked = 0, unsized = 0;
     const failed: string[] = [];
     for (const [index, file] of files.entries()) {
       setProgress({ current: index + 1, total: files.length, file });
@@ -48,13 +56,14 @@ export function CasesView({
         const { caseRecord, sourceFile } = await createBaselineDemoCase(file, { ...base, caseCode: `TE-${stem}-${Math.random().toString(36).slice(2, 6).toUpperCase()}` });
         await onCreateDemoCase(caseRecord, sourceFile, { stay: true });
         if (caseRecord.analysisMetrics?.visionResult?.analysisStatus === "measured") measured += 1; else blocked += 1;
+        if (caseRecord.analysisMetrics?.visionResult?.scanSizeSource === "too_wide") unsized += 1;
       } catch (error) {
         failed.push(`${file.name}: ${error instanceof Error ? error.message : "could not be processed"}`);
       }
     }
     const rejected = failed.length ? ` ${failed.length} rejected: ${failed.join("; ")}` : "";
     // The case list replaces this form, so the reasons must travel with the summary.
-    if (measured + blocked > 0) onBatchDone(`${files.length} images processed: ${measured} measured, ${blocked} blocked by the quality gate.${rejected}`);
+    if (measured + blocked > 0) onBatchDone(`${files.length} images processed: ${measured} measured, ${blocked} blocked by the quality gate.${unsized ? ` ${unsized} ${unsized === 1 ? "looks" : "look"} wider than 6 mm and ${unsized === 1 ? "has" : "have"} no FAZ numbers: upload again with the scan size.` : ""}${rejected}`);
     else setLocalError(rejected.trim());
   }
 
@@ -132,7 +141,7 @@ export function CasesView({
             <label>
               <span>Scan size</span>
               <select name="scanMm" aria-label="Scan size in millimetres" aria-describedby="scan-size-help" defaultValue="">
-                <option value="">Auto-detect (3 or 6 mm)</option>
+                <option value="">Auto-detect (3 or 6 mm only)</option>
                 <option value="3">3 × 3 mm</option>
                 <option value="4.5">4.5 × 4.5 mm (untested)</option>
                 <option value="6">6 × 6 mm</option>
@@ -206,6 +215,12 @@ export function CasesView({
                 return;
               }
 
+              // "Widefield" already says wider than 6 mm, which auto-detect cannot size.
+              if (getField("scanType") === "OCTA widefield" && !getField("scanMm")) {
+                setLocalError("Choose the scan size of a widefield scan. Auto-detect only knows 3 and 6 mm.");
+                return;
+              }
+
               setLocalError("");
               setProgress({ current: 1, total: files.length, file });
               analyzingRef.current = true;
@@ -222,7 +237,7 @@ export function CasesView({
                 sex,
                 scanType: getField("scanType") || "OCTA macula",
                 scanMm: getField("scanMm"),
-              }).then(({ caseRecord, sourceFile }) => onCreateDemoCase(caseRecord, sourceFile)).catch((error: unknown) => {
+              }).then(({ caseRecord, sourceFile }) => { askScanSize(file, caseRecord); return onCreateDemoCase(caseRecord, sourceFile); }).catch((error: unknown) => {
                 setLocalError(error instanceof Error ? error.message : "The file could not be accepted as an OCT/OCTA scan.");
               }).finally(() => { analyzingRef.current = false; setIsAnalyzing(false); });
             }}

@@ -59,6 +59,19 @@ for (const status of ["quality_blocked", "modality_blocked", "unavailable"]) {
     assert.doesNotMatch(html, /<button(?![^>]*disabled)[^>]*>Export DICOM/);
   }
 }
+// A scan wider than 6 mm without a known size: the page asks for the size and shows no FAZ number or index, real or simulated.
+const tooWide = normalizeCaseRecord({ ...measured, analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, engine: "onnx_vessel_unet", modelVersion: "unet-1", modelTask: "vessel_segmentation", trainedModelConnected: true, fazAreaMm2: 0.076, alzheimerFazIndex: 0.33, alzheimerFazZ: -1.96, scanSizeSource: "too_wide", scanSizeMm: null })) });
+for (const demo of [false, true]) {
+  const html = render(AnalysisView, { selectedCase: tooWide, demo });
+  assert.match(html, /wider than 6 mm/);
+  assert.doesNotMatch(html, /0\.076|0\.33 |Alzheimer Risk Index|AI Risk Assessment|Estimated Alzheimer Risk/);
+}
+assert.match(Buffer.from(require(base + "server/report-pdf.ts").buildReportPdf({ caseRecord: tooWide, review }).bytes).toString("utf8"), /FAZ area: N\/A, the scan looks wider than 6 mm/);
+// The index has a floor and a ceiling, and the page says so.
+const { FAZ_INDEX_RANGE } = require(base + "alzheimer-risk.ts");
+assert.deepEqual(FAZ_INDEX_RANGE.map((v) => v.toFixed(2)), ["0.26", "0.72"]);
+const indexed = normalizeCaseRecord({ ...measured, analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, fazAreaMm2: 0.285, alzheimerFazIndex: 0.5, alzheimerFazZ: 0.2, scanSizeSource: "operator", scanSizeMm: 3 })) });
+assert.match(render(AnalysisView, { selectedCase: indexed }), /only run from 0\.26 to 0\.72/);
 // The public demo password is offered only while it is the one that works.
 const { LoginGate } = require(base + "components/login-gate.tsx");
 process.env.NEXT_PUBLIC_DEMO_PASSWORD = "pilot-access";

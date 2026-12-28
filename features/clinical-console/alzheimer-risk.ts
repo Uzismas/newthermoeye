@@ -18,6 +18,8 @@ export const RISK_AGE_GROUPS = AGE_BASELINE.map(([minAge, prevalence, label]) =>
 const FAZ_AD_SMD = 0.33;
 // An older meta-analysis (Frontiers in Aging Neuroscience 2022) found 0.54 but reports publication bias: upper end of the range.
 const FAZ_AD_SMD_HIGH = 0.54;
+/** The FAZ index at -3 and +3 SD, where the backend stops: the groups differ so little that no FAZ size can go beyond this. */
+export const FAZ_INDEX_RANGE = [-3, 3].map((z) => 1 / (1 + Math.exp(-(FAZ_AD_SMD * z - FAZ_AD_SMD ** 2 / 2))));
 export const FAZ_REFERENCE = { mean: 0.266, sd: 0.097, label: "0.266 ± 0.097 mm²" };
 
 export type AlzheimerRiskEstimate = {

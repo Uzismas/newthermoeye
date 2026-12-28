@@ -78,6 +78,10 @@ assert.deepEqual([sixMm.scanSizeMm, sixMm.scanSizeSource, sixMm.scanSizeConfiden
 assert.deepEqual(normalizeAnalysis(sixMm), sixMm, "scan size survives re-normalization");
 assert.equal(withScan({ mm: 3, source: "operator", confidence: 0.9 }).scanSizeConfidence, null, "only the model has a confidence");
 assert.deepEqual([withScan({ mm: 600, source: "model" }).scanSizeMm, withScan({ mm: 600, source: "model" }).scanSizeSource], [null, null]);
+// A scan wider than the AI can size: no size, and never FAZ numbers next to it, whatever the service sent.
+const tooWide = withScan({ mm: null, source: "too_wide", confidence: null });
+assert.deepEqual([tooWide.scanSizeMm, tooWide.scanSizeSource, tooWide.fazAreaMm2, tooWide.alzheimerFazIndex], [null, "too_wide", null, null]);
+assert.deepEqual(normalizeAnalysis(tooWide), tooWide, "the missing size survives re-normalization");
 assert.equal(normalizeLocalResult({ ...payload, measurements: { ...payload.measurements, fine_vessel_density: 0.315 } }).fineVesselDensity, 31.5);
 assert.equal(normalizeLocalResult({ ...payload, measurements: { ...payload.measurements, fine_vessel_density: 1.31 } }).fineVesselDensity, null);
 // FAZ outline: digits-only SVG path, kept only next to a measured FAZ.

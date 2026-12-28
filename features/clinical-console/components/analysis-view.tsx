@@ -33,6 +33,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
   const contrastN = measured && metrics?.contrast != null ? metrics.contrast : simulated?.contrast ?? null;
   const artifactN = num(metrics?.artifactScore, simulated?.artifact);
   const faz = measured ? result?.fazAreaMm2 ?? null : null;
+  const tooWide = measured && result?.scanSizeSource === "too_wide";
   const fazIndex = measured ? result?.alzheimerFazIndex ?? null : null;
   const rows: MetricRow[] = [
     ...(faz != null ? [{ label: "FAZ area (foveal avascular zone)", value: Math.min(100, (faz / 0.6) * 100), display: `${faz.toFixed(3)} mm²`, watch: faz > FAZ_REFERENCE.mean + FAZ_REFERENCE.sd }] : []),
@@ -66,7 +67,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           <FactList rows={[
             ["Age and sex", `${selectedCase.age}, ${selectedCase.sex === "F" ? "female" : "male"}`],
             ["Scan type", `${selectedCase.scanType} ${selectedCase.eye}`],
-            ...(faz != null ? [["Scan size", scanSizeLabel(result)] as const] : []),
+            ...(faz != null || tooWide ? [["Scan size", scanSizeLabel(result)] as const] : []),
             ["Source file", selectedCase.uploadedFileName ?? "Synthetic fixture"],
             ...(isSyntheticCase(selectedCase) ? [["Context", selectedCase.context] as const] : []),
           ]} />
@@ -77,6 +78,12 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
             { label: "Healthy reference", value: FAZ_REFERENCE.label },
             { label: "Difference from healthy", value: result?.alzheimerFazZ != null ? `${result.alzheimerFazZ > 0 ? "+" : ""}${result.alzheimerFazZ.toFixed(2)} SD` : "N/A" },
           ]} />
+        ) : tooWide ? (
+          <section className="panel ai-assessment">
+            <PanelHeader title="Scan size needed" />
+            <p className="case-alert">This scan looks wider than 6 mm. The AI can only recognise 3 and 6 mm scans, so FAZ area, the FAZ index and the risk estimate are not reported.</p>
+            <p>Upload the scan again and choose the scan size printed by the OCTA device. Vessel density is less exact too until the size is known.</p>
+          </section>
         ) : simulated ? <RiskAssessmentCard score={simulated.risk} confidence={simulated.confidence} signals={rows.slice(0, 3).map((r) => ({ label: r.label.replace(" proxy", "").replace(" (research proxy)", ""), value: r.display }))} /> : (
           <section className="panel ai-assessment">
           <PanelHeader title="Indeterminate" badge="Classifier unavailable" />
@@ -147,6 +154,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
 /** Source scan with the AI FAZ boundary (red), the circle of equal area (blue) and its two axes through the FAZ centre. */
 /** Records saved before scan-size support assumed 3 mm. */
 function scanSizeLabel(result: VisionResult | undefined) {
+  if (result?.scanSizeSource === "too_wide") return "Wider than 6 mm, not known";
   const mm = result?.scanSizeMm ?? 3;
   const source = result?.scanSizeSource === "operator" ? "entered by operator"
     : result?.scanSizeSource === "model" ? `estimated by AI, ${Math.round((result.scanSizeConfidence ?? 0) * 100)}% sure` : "assumed";

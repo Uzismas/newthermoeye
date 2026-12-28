@@ -59,10 +59,11 @@ export function normalizeAnalysis(value: unknown): VisionResult {
   if (segmented) {
     result.segmentationEngine = engine as VisionResult["segmentationEngine"];
     const inRange = (n: unknown, lo: number, hi: number) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi ? n : null;
-    result.fazAreaMm2 = inRange(v.fazAreaMm2, 0, 10);
+    const tooWide = v.scanSizeSource === "too_wide";
+    result.fazAreaMm2 = tooWide ? null : inRange(v.fazAreaMm2, 0, 10);
     result.fineVesselDensity = metric("fineVesselDensity");
-    result.scanSizeMm = inRange(v.scanSizeMm, 2, 25);
-    result.scanSizeSource = result.scanSizeMm !== null && ["operator", "model", "assumed"].includes(String(v.scanSizeSource)) ? v.scanSizeSource as VisionResult["scanSizeSource"] : null;
+    result.scanSizeMm = tooWide ? null : inRange(v.scanSizeMm, 2, 25);
+    result.scanSizeSource = tooWide ? "too_wide" : result.scanSizeMm !== null && ["operator", "model", "assumed"].includes(String(v.scanSizeSource)) ? v.scanSizeSource as VisionResult["scanSizeSource"] : null;
     result.scanSizeConfidence = result.scanSizeSource === "model" ? inRange(v.scanSizeConfidence, 0, 1) : null;
     // The index is only meaningful next to the FAZ it was computed from.
     result.alzheimerFazIndex = result.fazAreaMm2 === null ? null : inRange(v.alzheimerFazIndex, 0, 1);

@@ -81,9 +81,10 @@ export type VisionResult = {
   qualityScore: number | null;
   differentials: { kind: DiseaseKind; label: string; score: number; evidence: string[] }[];
   segmentationMaskDataUrl?: string;
-  /** Scan width in mm, and who said so: the operator, the model's 3-or-6 mm estimate, or an assumption. FAZ mm2 depends on it. */
+  /** Scan width in mm, and who said so: the operator, the model's 3-or-6 mm estimate, or an assumption. FAZ mm2 depends on it.
+   *  "too_wide": wider than the 6 mm the model knows, so there is no size and no FAZ number until the operator gives one. */
   scanSizeMm?: number | null;
-  scanSizeSource?: "operator" | "model" | "assumed" | null;
+  scanSizeSource?: "operator" | "model" | "assumed" | "too_wide" | null;
   scanSizeConfidence?: number | null;
   /** FAZ area in mm2 and the literature-based Alzheimer FAZ index (0-1). Not a validated classifier. */
   fazAreaMm2?: number | null;

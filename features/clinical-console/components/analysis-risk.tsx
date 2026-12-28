@@ -1,6 +1,6 @@
 import { DataTable, PanelHeader } from "./shared";
 
-import { FAZ_REFERENCE, estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
+import { FAZ_INDEX_RANGE, FAZ_REFERENCE, estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
 
 const band = (s: number) => (s < 0.35 ? "low" : s < 0.65 ? "moderate" : "high");
 const bandColor = { low: "#5f7f98", moderate: "#0b4a75", high: "#b87503" } as const;
@@ -48,7 +48,7 @@ export function RiskAssessmentCard({ score, confidence, signals, mode = "simulat
       <h3>Recommendation</h3>
       <p>{recommendation}</p>
       {lit ? (
-        <p className="ra-sim-note">Computed from this scan&apos;s measured FAZ area against published averages: healthy eyes {FAZ_REFERENCE.label} (Samara et al., Retina 2015), Alzheimer shift 0.33 SD (meta-analysis of 36 studies, Mathew et al. 2025; p = 0.06, so not statistically significant). 0.50 means no evidence either way. Not a validated classifier; accuracy has not been measured.</p>
+        <p className="ra-sim-note">Computed from this scan&apos;s measured FAZ area against published averages: healthy eyes {FAZ_REFERENCE.label} (Samara et al., Retina 2015), Alzheimer shift 0.33 SD (meta-analysis of 36 studies, Mathew et al. 2025; p = 0.06, so not statistically significant). 0.50 means no evidence either way. The index can only run from {FAZ_INDEX_RANGE[0].toFixed(2)} to {FAZ_INDEX_RANGE[1].toFixed(2)}, because the published difference between the groups is small. Not a validated classifier; accuracy has not been measured.</p>
       ) : <>
         <p>Confidence {conf}%</p>
         <p className="ra-sim-note">Simulated demo output. Not produced by the model; not a diagnosis.</p>
