@@ -3,33 +3,40 @@ import { pdfSafeText } from "../pdf-text";
 
 export type PdfImage = { bytes: Uint8Array; width: number; height: number };
 
+/** One page as raw drawing commands (612 x 792 points, origin bottom left) plus the pictures it calls /Im1, /Im2, ... */
+export type PdfPage = { commands: string[]; images: PdfImage[] };
+
+export function imagePage(image: PdfImage): PdfPage {
+  return { images: [image], commands: ["BT /F2 16 Tf 48 744 Td (Source image - research only) Tj ET", placeImage(image, 1, 48, 60, 516, 640)] };
+}
+
+/** Draws picture number `index` of the page as large as fits, centred in the box. */
+export function placeImage(image: PdfImage, index: number, x: number, y: number, boxWidth: number, boxHeight: number) {
+  const scale = Math.min(boxWidth / image.width, boxHeight / image.height);
+  const width = image.width * scale, height = image.height * scale;
+  return `q\n${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${(x + (boxWidth - width) / 2).toFixed(2)} ${(y + (boxHeight - height) / 2).toFixed(2)} cm\n/Im${index} Do\nQ`;
+}
+
 // A fixed line budget per page prevents safety text and provenance from being truncated.
-export function createResearchPdf(title: string, sourceLines: string[], image?: PdfImage) {
+export function createResearchPdf(title: string, sourceLines: string[], { first = [], last = [] }: { first?: PdfPage[]; last?: PdfPage[] } = {}) {
   const lines = wrapLines(sourceLines.map(pdfSafeText), 88);
-  const pages: string[][] = [];
-  for (let start = 0; start < lines.length; start += 43) pages.push(lines.slice(start, start + 43));
-  if (!pages.length) pages.push([]);
+  const textPages: PdfPage[] = [];
+  for (let start = 0; start === 0 || start < lines.length; start += 43) {
+    const commands = ["BT", "/F2 16 Tf", "48 744 Td", `(${escapeText(title)}) Tj`, "/F1 10 Tf", "0 -28 Td"];
+    for (const line of lines.slice(start, start + 43)) commands.push(`(${escapeText(line)}) Tj`, "0 -14 Td");
+    textPages.push({ commands: [...commands, "ET"], images: [] });
+  }
+  const pages = [...first, ...textPages, ...last];
+  const pageCount = pages.length;
   const objects: Uint8Array[] = [ascii("<< /Type /Catalog /Pages 2 0 R >>"), new Uint8Array(), ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"), ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")];
   const pageIds: number[] = [];
-  const pageCount = pages.length + (image ? 1 : 0);
-  for (const [index, page] of pages.entries()) {
+  for (const [index, { commands, images }] of pages.entries()) {
     const pageId = objects.length + 1;
     pageIds.push(pageId);
-    objects.push(ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageId + 1} 0 R >>`));
-    const commands = ["BT", "/F2 16 Tf", "48 744 Td", `(${escapeText(title)}) Tj`, "/F1 10 Tf", "0 -28 Td"];
-    for (const line of page) commands.push(`(${escapeText(line)}) Tj`, "0 -14 Td");
-    commands.push("ET", `BT /F1 9 Tf 48 36 Td (Research only | Page ${index + 1} of ${pageCount}) Tj ET`);
-    objects.push(stream(ascii(commands.join("\n"))));
-  }
-  if (image) {
-    const pageId = objects.length + 1;
-    pageIds.push(pageId);
-    objects.push(ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 ${pageId + 2} 0 R >> >> /Contents ${pageId + 1} 0 R >>`));
-    const scale = Math.min(516 / image.width, 640 / image.height);
-    const width = image.width * scale;
-    const height = image.height * scale;
-    objects.push(stream(ascii(`BT /F2 16 Tf 48 744 Td (Source image - research only) Tj ET\nq\n${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${((612 - width) / 2).toFixed(2)} ${(60 + (640 - height) / 2).toFixed(2)} cm\n/Im1 Do\nQ\nBT /F1 9 Tf 48 36 Td (Research only | Page ${pageCount} of ${pageCount}) Tj ET`)));
-    objects.push(concat([ascii(`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.bytes.length} >>\nstream\n`), image.bytes, ascii("\nendstream")]));
+    const pictures = images.length ? ` /XObject << ${images.map((_, i) => `/Im${i + 1} ${pageId + 2 + i} 0 R`).join(" ")} >>` : "";
+    objects.push(ascii(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${pictures} >> /Contents ${pageId + 1} 0 R >>`));
+    objects.push(stream(ascii([...commands, `0 g BT /F1 9 Tf 48 36 Td (Research only | Page ${index + 1} of ${pageCount}) Tj ET`].join("\n"))));
+    for (const image of images) objects.push(concat([ascii(`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.bytes.length} >>\nstream\n`), image.bytes, ascii("\nendstream")]));
   }
   objects[1] = ascii(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageCount} >>`);
   const chunks = [ascii("%PDF-1.4\n")];
@@ -68,13 +75,13 @@ export function parseJpegDataUrl(value?: string): PdfImage | undefined {
   return undefined;
 }
 
-function wrapLines(lines: string[], length: number) {
+export function wrapLines(lines: string[], length: number) {
   return lines.flatMap((line) => {
     const tokens = line.replace(/\s+/g, " ").match(new RegExp(`.{1,${length}}(?:\\s|$)|.{1,${length}}`, "g"));
     return tokens?.map((token) => token.trim()) ?? [""];
   });
 }
-function escapeText(value: string) {
+export function escapeText(value: string) {
   return pdfSafeText(value).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
 function ascii(value: string) { return encoder.encode(value); }

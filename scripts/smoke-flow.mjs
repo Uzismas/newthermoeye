@@ -152,7 +152,7 @@ try {
 
   await clickButton(cdp, "Download PDF");
   await clickButton(cdp, "Data Management");
-  await waitFor(cdp, `document.body.innerText.includes("Research PDF downloaded")`);
+  await waitFor(cdp, `/Research PDF downloaded for TE-SMOKE-FIRST with [1-4] pictures/.test(document.body.innerText)`);
 
   // A second upload must replace the selection and keep its own measurement in the report.
   await clickButton(cdp, "Dashboard");

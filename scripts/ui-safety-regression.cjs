@@ -142,6 +142,15 @@ for (const bytes of [generated.bytes, insight.bytes]) {
   assert.doesNotMatch(pdf, /FORGED_DIAGNOSIS|28,541|11\.3%|Threshold: 2026\.05/);
 }
 assert.match(Buffer.from(generated.bytes).toString("utf8"), /PAGINATION_END_MARKER/);
+// The released report opens with the score, then the pictures; bad pictures are left out and a scan without a size gets no score.
+const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 40, 0, 40, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 0xff, 0xd9]).toString("base64");
+const pdfText = (caseRecord, images) => Buffer.from(buildReportPdf({ caseRecord, review, images }).bytes).toString("latin1");
+const illustrated = pdfText({ ...indexed, age: 67 }, { source: jpeg, mask: jpeg, overlay: "data:image/png;base64,AAAA", faz: "javascript:alert(1)" });
+assert.equal(illustrated.match(/\/Subtype \/Image/g).length, 2);
+assert.match(illustrated, /\(0\.50\) Tj[^]*\(Moderate\) Tj[^]*\(5\.3%\) Tj[^]*\(Vessels found by the AI\) Tj[^]*\(Report details\) Tj/);
+assert.match(illustrated, /Not a diagnosis and not a validated classifier/);
+assert.doesNotMatch(pdfText(indexed, {}), /Image and segmentation/);
+assert.doesNotMatch(pdfText(tooWide, { source: jpeg }), /\(0\.33\)|out of 1\.00|estimated risk\)/);
 if (process.argv.includes("--artifacts")) {
   const dir = path.resolve("tmp/pdfs");
   fs.mkdirSync(dir, { recursive: true });

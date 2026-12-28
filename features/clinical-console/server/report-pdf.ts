@@ -1,10 +1,12 @@
 import { formatPercent, getCaseClassification, getClinicalResultLabel } from "../clinical-analysis";
 import { analysisProvenance, hasUsableMeasurements } from "../analysis-presentation";
 import type { CaseRecord, ClinicalClassification, ReviewRecord } from "../types";
+import type { ReportImages } from "../report-images";
+import { picturePage, scorePage } from "./report-pages";
 import { createResearchPdf } from "./research-pdf";
 
-export function buildReportPdf({ caseRecord, review }: {
-  caseRecord: CaseRecord; classification: ClinicalClassification; review: ReviewRecord;
+export function buildReportPdf({ caseRecord, review, images = {} }: {
+  caseRecord: CaseRecord; classification: ClinicalClassification; review: ReviewRecord; images?: ReportImages;
 }) {
   const classification = getCaseClassification(caseRecord);
   const metrics = caseRecord.analysisMetrics;
@@ -14,7 +16,7 @@ export function buildReportPdf({ caseRecord, review }: {
     `Report number: ${reportNumber}`,
     "Purpose: research image measurements only; not a disease diagnosis",
     "Disease classification: Indeterminate",
-    "Disease risk: N/A",
+    "Disease risk: N/A (no disease classifier exists; any estimate on page 1 comes from published averages only)",
     "Disease confidence: N/A",
     `Acquisition status: ${getClinicalResultLabel(classification.kind)}`,
     `Review status: ${review.decision}`,
@@ -47,5 +49,5 @@ export function buildReportPdf({ caseRecord, review }: {
     "De-identification and consent are not independently verified by this report.",
     "Synthetic fixtures have no patient disease ground truth.",
   ];
-  return { bytes: createResearchPdf("Eyezheimer Research Measurement Report", lines), fileName: `${reportNumber}.pdf`, reportNumber };
+  return { bytes: createResearchPdf("Report details", lines, { first: [scorePage(caseRecord, review, reportNumber), ...picturePage(images)] }), fileName: `${reportNumber}.pdf`, reportNumber };
 }

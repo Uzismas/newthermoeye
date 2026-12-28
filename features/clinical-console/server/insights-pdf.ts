@@ -3,13 +3,14 @@ import { analysisProvenance, hasUsableMeasurements } from "../analysis-presentat
 import { FAZ_REFERENCE } from "../alzheimer-risk";
 import { SUMMARY_AGE, testScanSummary } from "../model-evaluation";
 import type { CaseRecord } from "../types";
-import { createResearchPdf, parseJpegDataUrl } from "./research-pdf";
+import { createResearchPdf, imagePage, parseJpegDataUrl } from "./research-pdf";
 
 export function buildInsightsPdf({ caseRecord, imageDataUrl }: { caseRecord: CaseRecord; imageDataUrl?: string }) {
   const classification = getCaseClassification(caseRecord);
   const metrics = caseRecord.analysisMetrics;
   const measured = hasUsableMeasurements(caseRecord);
   const reportNumber = `TE-INS-${caseRecord.id.replace(/[^A-Z0-9-]/gi, "")}`;
+  const image = parseJpegDataUrl(imageDataUrl);
   const t = testScanSummary();
   const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   const lines = [
@@ -47,5 +48,5 @@ export function buildInsightsPdf({ caseRecord, imageDataUrl }: { caseRecord: Cas
     "Research only. Synthetic fixtures have no patient disease ground truth.",
     "De-identification and consent are not independently verified by this report.",
   ];
-  return { bytes: createResearchPdf("Thermoeye Research Insights Report", lines, parseJpegDataUrl(imageDataUrl)), fileName: `${reportNumber}.pdf`, reportNumber };
+  return { bytes: createResearchPdf("Thermoeye Research Insights Report", lines, { last: image ? [imagePage(image)] : [] }), fileName: `${reportNumber}.pdf`, reportNumber };
 }

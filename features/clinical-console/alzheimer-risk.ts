@@ -44,3 +44,27 @@ export function estimateAlzheimerRisk(age: number, fazZ: number | null | undefin
   const risk = update(ratio(FAZ_AD_SMD)), strong = update(ratio(FAZ_AD_SMD_HIGH));
   return { baseline, ageGroup, likelihoodRatio: ratio(FAZ_AD_SMD), risk, range: [Math.min(baseline, risk, strong), Math.max(baseline, risk, strong)] };
 }
+
+export const band = (s: number) => (s < 0.35 ? "low" : s < 0.65 ? "moderate" : "high");
+// Checked for colour-blind separation; amber is under 3:1 on white, so the band is always written out as well.
+export const bandColor = { low: "#2e8b62", moderate: "#f0a30a", high: "#d9480f" } as const;
+export const bandName = { low: "Low", moderate: "Moderate", high: "High" } as const;
+export const BANDS = [["low", 0, 0.35], ["moderate", 0.35, 0.65], ["high", 0.65, 1]] as const;
+export type Level = keyof typeof bandColor;
+/** Finding and recommendation for the FAZ index, on the page and in the PDF. */
+export const fazText = {
+  low: ["The measured FAZ is smaller than the published control average, which points away from the Alzheimer pattern.", "No retinal sign of concern from FAZ size. FAZ alone cannot rule Alzheimer's in or out."],
+  moderate: ["The measured FAZ is close to the published control average, so it gives little evidence either way.", "Interpret with clinical and cognitive history; repeat imaging can track change over time."],
+  high: ["The measured FAZ is larger than the published control average, a pattern reported more often in Alzheimer's disease.", "Suggest clinician review and cognitive screening correlation. An enlarged FAZ also occurs in other eye conditions; this is not a diagnosis."],
+} as const;
+
+export const percentText = (v: number) => `${(v * 100).toFixed(v < 0.01 ? 2 : 1)}%`;
+
+/** The estimate against the age average, with the band of the same FAZ evidence as the index, so both always share one colour. */
+export function compareRisk({ baseline, risk, ageGroup, likelihoodRatio }: AlzheimerRiskEstimate): { level: Level; text: string } {
+  const relative = risk / baseline;
+  return {
+    level: band(likelihoodRatio / (1 + likelihoodRatio)),
+    text: relative > 1.1 ? `${relative.toFixed(1)}× the average for age ${ageGroup}` : relative < 0.9 ? `${(1 / relative).toFixed(1)}× lower than the average for age ${ageGroup}` : `About the average for age ${ageGroup}`,
+  };
+}

@@ -1,4 +1,4 @@
-import type { CaseRecord } from "./types";
+import type { CaseRecord, VisionResult } from "./types";
 
 export function isSyntheticCase(caseRecord: CaseRecord) {
   return caseRecord.id.startsWith("TE-REF-") || caseRecord.context.toLowerCase().includes("synthetic");
@@ -41,4 +41,13 @@ export function analysisProvenance(caseRecord: CaseRecord): Array<[string, strin
     ["File SHA-256", result?.fileHash ?? "N/A"],
     ["Analysis timestamp", result?.timestamp ?? "N/A"],
   ];
+}
+
+/** Records saved before scan-size support assumed 3 mm. */
+export function scanSizeLabel(result: VisionResult | undefined) {
+  if (result?.scanSizeSource === "too_wide") return "Wider than 6 mm, not known";
+  const mm = result?.scanSizeMm ?? 3;
+  const source = result?.scanSizeSource === "operator" ? "entered by operator"
+    : result?.scanSizeSource === "model" ? `estimated by AI, ${Math.round((result.scanSizeConfidence ?? 0) * 100)}% sure` : "assumed";
+  return `${mm} × ${mm} mm (${source})`;
 }
