@@ -54,6 +54,9 @@ for (const status of ["quality_blocked", "modality_blocked", "unavailable"]) {
   for (const html of [render(AnalysisView, { selectedCase: blocked }), render(ReportView, { selectedCase: blocked, selectedReview: review, isDownloading: false, onBack() {}, onDownload() {} })]) {
     assert.doesNotMatch(html, /16%|scan-hotspot|arc-gauge|iVBORw0KGgo=/);
     assert.match(html, /N\/A/);
+    // These can never be approved, so no screen may offer it, nor an export of nothing.
+    assert.doesNotMatch(html, /Review and approve|until (doctor )?approval|\(blocked\)/);
+    assert.doesNotMatch(html, /<button(?![^>]*disabled)[^>]*>Download DICOM/);
   }
 }
 // The public demo password is offered only while it is the one that works.

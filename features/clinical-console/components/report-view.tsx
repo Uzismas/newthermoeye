@@ -26,10 +26,11 @@ export function ReportView({
   onDownload: () => void;
 }) {
   const classification = getCaseClassification(selectedCase);
-  const isApproved = selectedReview.decision === "Approved for release" && canReleaseResearchReport(selectedCase);
+  const releasable = canReleaseResearchReport(selectedCase);
+  const isApproved = selectedReview.decision === "Approved for release" && releasable;
   const metrics = selectedCase.analysisMetrics;
   const measured = hasUsableMeasurements(selectedCase);
-  const demoRelease = demo && !isApproved && canReleaseResearchReport(selectedCase);
+  const demoRelease = demo && !isApproved && releasable;
   const pdfEnabled = isApproved || demoRelease;
   const pdfLabel = isDownloading ? "Preparing PDF..." : demoRelease ? "Approve & download PDF" : "Download PDF";
   const pdfClick = isApproved ? onDownload : onApproveDownload;
@@ -39,7 +40,7 @@ export function ReportView({
       <SectionHeading
         eyebrow="Report release"
         title="Research report preview"
-        note={isApproved ? "Doctor approval is complete. The PDF is ready for download." : "Preview only. Review and approve this case before downloading or releasing the PDF."}
+        note={isApproved ? "Doctor approval is complete. The PDF is ready for download." : !releasable ? "Preview only. This image has no measured result, so there is no PDF to release." : "Preview only. Review and approve this case before downloading or releasing the PDF."}
       />
 
       <div className="report-grid">
@@ -59,7 +60,7 @@ export function ReportView({
               {pdfLabel}
             </button>
             <button className="ghost-button" type="button" onClick={() => window.print()}>Print / Save as PDF</button>
-            {!pdfEnabled ? (
+            {!releasable ? <span>No PDF: this image has no measured result. Upload a clearer scan.</span> : !pdfEnabled ? (
               <>
                 <span>Download locked until doctor approval.</span>
                 <button className="text-button report-review-link" type="button" onClick={() => (onReview ? onReview() : onBack("dashboard"))}>
@@ -83,7 +84,7 @@ export function ReportView({
               </div>
               <div>
                 <dt>Analysis result</dt>
-                <dd>{getClinicalResultLabel(classification.kind)}{classification.kind === "quality_blocked" ? " (blocked)" : " — disease classifier unavailable"}</dd>
+                <dd>{getClinicalResultLabel(classification.kind)}{classification.kind === "quality_blocked" ? "" : " — disease classifier unavailable"}</dd>
               </div>
               <div>
                 <dt>Vessel density / Central non-vessel fraction</dt>
@@ -176,7 +177,7 @@ export function ReportView({
             <div className="check-item pass"><strong>Research provenance attached</strong><span>{metrics?.visionResult?.engine ?? "Synthetic fixture"}</span></div>
             <div className={isApproved ? "check-item pass" : "check-item hold"}>
               <strong>Doctor approval</strong>
-              <span>{isApproved ? "Ready for release" : demoRelease ? "Demo: approve and download in one click" : "Download locked until approval"}</span>
+              <span>{isApproved ? "Ready for release" : demoRelease ? "Demo: approve and download in one click" : releasable ? "Download locked until approval" : "Not possible without a measured result"}</span>
             </div>
           </div>
 
@@ -187,9 +188,9 @@ export function ReportView({
             <button className="ghost-button wide" type="button" onClick={() => window.print()}>
               Print / Save as PDF
             </button>
-            <button className="ghost-button wide" type="button" onClick={() => (onReview ? onReview() : onBack("dashboard"))}>
+            {releasable ? <button className="ghost-button wide" type="button" onClick={() => (onReview ? onReview() : onBack("dashboard"))}>
               Review and approve case
-            </button>
+            </button> : null}
           </div>
         </section>
       </div>

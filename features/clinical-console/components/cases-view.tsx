@@ -52,8 +52,10 @@ export function CasesView({
         failed.push(`${file.name}: ${error instanceof Error ? error.message : "could not be processed"}`);
       }
     }
-    if (failed.length) setLocalError(`${failed.length} rejected. ${failed.slice(0, 3).join(" · ")}`);
-    if (measured + blocked > 0) onBatchDone(`${files.length} images processed: ${measured} measured, ${blocked} blocked by the quality gate${failed.length ? `, ${failed.length} rejected` : ""}.`);
+    const rejected = failed.length ? ` ${failed.length} rejected: ${failed.join(" · ")}` : "";
+    // The case list replaces this form, so the reasons must travel with the summary.
+    if (measured + blocked > 0) onBatchDone(`${files.length} images processed: ${measured} measured, ${blocked} blocked by the quality gate.${rejected}`);
+    else setLocalError(rejected.trim());
   }
 
   return (

@@ -137,7 +137,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           <button className="ghost-button wide" disabled={!onAction || actionState?.secondReviewRequested || activeAction === "second_review"} type="button" onClick={() => onAction?.("second_review")}>
             {actionState?.secondReviewRequested ? "Second Review Requested" : activeAction === "second_review" ? "Requesting..." : "Request Second Review"}
           </button>
-          <button className="ghost-button wide" disabled={!onAction || activeAction === "export_dicom"} type="button" onClick={() => onAction?.("export_dicom")}>{activeAction === "export_dicom" ? "Preparing DICOM..." : "Download DICOM (.dcm)"}</button>
+          <button className="ghost-button wide" disabled={!canRelease || !onAction || activeAction === "export_dicom"} type="button" onClick={() => onAction?.("export_dicom")}>{activeAction === "export_dicom" ? "Preparing DICOM..." : "Download DICOM (.dcm)"}</button>
           <button className="danger-button wide" disabled={!onAction || activeAction === "delete_scan"} type="button" onClick={() => onAction?.("delete_scan")}>{activeAction === "delete_scan" ? "Deleting..." : "Delete Scan"}</button>
         </section>
       </div>

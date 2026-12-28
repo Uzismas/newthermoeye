@@ -3526,3 +3526,14 @@ figure.scan-panel { margin: 0; }
 .evidence-level.level-1 { background: #dcf5ec; color: #0b5b41; }
 .evidence-level.level-2 { background: #e0f1fb; color: #0b4f77; }
 .ad-risk-main > small { color: var(--muted); font-size: 0.8rem; }
+
+/* Page-change loader: the logo sways and blinks once per half second. */
+.logo-loading { position: fixed; inset: 0; z-index: 150; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgba(240, 246, 251, 0.86); backdrop-filter: blur(4px); color: var(--navy); }
+.logo-loading img { width: clamp(120px, 22vw, 180px); height: auto; transform-origin: 50% 70%; animation: logo-wiggle 0.5s ease-in-out infinite; }
+.logo-loading strong { font-size: 0.86rem; letter-spacing: 0.08em; }
+@keyframes logo-wiggle {
+  0%, 100% { transform: rotate(0) translateY(0); }
+  25% { transform: rotate(-7deg) translateY(-6px); }
+  50% { transform: rotate(0) scaleY(0.72); }
+  75% { transform: rotate(7deg) translateY(-6px); }
+}
