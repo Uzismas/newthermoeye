@@ -56,7 +56,7 @@ for (const status of ["quality_blocked", "modality_blocked", "unavailable"]) {
     assert.match(html, /N\/A/);
     // These can never be approved, so no screen may offer it, nor an export of nothing.
     assert.doesNotMatch(html, /Review and approve|until (doctor )?approval|\(blocked\)/);
-    assert.doesNotMatch(html, /<button(?![^>]*disabled)[^>]*>Download DICOM/);
+    assert.doesNotMatch(html, /<button(?![^>]*disabled)[^>]*>Export DICOM/);
   }
 }
 // The public demo password is offered only while it is the one that works.
@@ -78,7 +78,7 @@ const dicomUids = ["TE-ANNA-01", "TE-BOB-01"].map((id) => {
 assert.equal(new Set(dicomUids.flat()).size, 6, "similar case ids give different UIDs");
 const dashboard = render(DashboardView, { cases: [measured], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} });
 assert.doesNotMatch(dashboard, /risk-meter|1,248|High Risk|Confidence 88|92%/);
-assert.match(dashboard, /Measured cases<\/span><strong>1<\/strong>/);
+assert.match(dashboard, /Measured cases<\/dt><dd>1<\/dd>/);
 // The chart sentence follows the data: it used to say "OU scans are blocked most often" with nothing blocked.
 assert.match(dashboard, /No scan has been blocked/);
 assert.doesNotMatch(dashboard, /blocked most often|not_evaluated/);
@@ -93,7 +93,7 @@ const insights = render(InsightsView, {});
 const benchmark = require("../features/clinical-console/model-benchmark.json");
 const inBand = (band) => benchmark.rose.perImage.filter((image) => image.band === band).length;
 assert.ok(insights.includes(`${inBand("low")} / ${inBand("moderate")} / ${inBand("high")}`), "band counts come from the benchmark file");
-assert.match(insights, /5\.\d%<\/strong>/);
+assert.match(insights, /5\.\d%<\/dd>/);
 assert.match(insights, /not a validated classifier/);
 // Model Performance shows only measured segmentation/FAZ results, never a disease accuracy or simulated numbers.
 const perf = render(PerformanceView, {});

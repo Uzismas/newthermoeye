@@ -2,13 +2,12 @@ import { formatPercent, getCaseClassification, getClinicalResultLabel } from "..
 import { analysisProvenance, hasUsableMeasurements, isSyntheticCase } from "../analysis-presentation";
 import type { CaseAction, CaseActionState, CaseRecord, VisionResult } from "../types";
 import { useId } from "react";
-import { Download, FileText } from "lucide-react";
 import { canReleaseResearchReport } from "../case-state";
 import { simulatedMetrics } from "../demo-data";
 import { DemoVesselPreview, MaskEmpty } from "./analysis-media";
 import { AlzheimerRiskPercentCard, MetricRows, RiskAssessmentCard, type MetricRow } from "./analysis-risk";
 import { estimateAlzheimerRisk, FAZ_REFERENCE } from "../alzheimer-risk";
-import { PanelHeader, SectionHeading } from "./shared";
+import { FactList, PanelHeader, SectionHeading } from "./shared";
 
 export function AnalysisView({ selectedCase, actionState, activeAction, onAction, demo = false, isApproved = false, isPdfBusy = false, onDownloadPdf, onOpenReport }: {
   demo?: boolean; isApproved?: boolean; isPdfBusy?: boolean; onDownloadPdf?: () => void; onOpenReport?: () => void;
@@ -24,7 +23,6 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
   const mask = measured ? result?.segmentationMaskDataUrl : undefined;
   const simulated = demo ? simulatedMetrics(selectedCase.id) : null;
   // Demo mode fills any missing value; "(sim)" keeps made-up numbers distinguishable from the real measurement.
-  const show = (real: number | null | undefined, sim: number | undefined) => (measured && real != null ? formatPercent(real) : simulated && sim != null ? `${formatPercent(sim)} (sim)` : formatPercent(null));
   const canRelease = canReleaseResearchReport(selectedCase);
   const pdfLabel = isPdfBusy ? "Preparing PDF..." : isApproved ? "Download PDF report" : demo ? "Approve & download PDF" : "Review & download PDF";
   // One number per metric: the real measurement when present, else the simulated one in demo mode.
@@ -49,30 +47,29 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
 
   return (
     <section className="view active" aria-labelledby="analysis-title">
-      <SectionHeading title="Analysis Result" note={`Scan ID: ${selectedCase.id}`} />
+      <SectionHeading id="analysis-title" title="Analysis Result" note={`Scan ID: ${selectedCase.id}`} />
       <div className="export-bar" role="group" aria-label="Export this analysis">
         <div>
           <strong>Export this result</strong>
           <span>{canRelease ? (isApproved ? "Approved. The research report is ready." : demo ? "Demo: one click records the approval and downloads the PDF." : "A reviewer must approve before the PDF is released.") : "Reports and DICOM need a measured image. Upload an OCTA scan to enable them."}</span>
         </div>
-        <button className="primary-button" type="button" disabled={!canRelease || isPdfBusy} onClick={isApproved || demo ? onDownloadPdf : onOpenReport}><FileText size={17} aria-hidden="true" />{pdfLabel}</button>
-        <button className="ghost-button" type="button" disabled={!canRelease || !onAction || activeAction === "export_dicom"} onClick={() => onAction?.("export_dicom")}><Download size={17} aria-hidden="true" />{activeAction === "export_dicom" ? "Preparing DICOM..." : "Export DICOM (.dcm)"}</button>
+        <button className="primary-button" type="button" disabled={!canRelease || isPdfBusy} onClick={isApproved || demo ? onDownloadPdf : onOpenReport}>{pdfLabel}</button>
+        <button className="ghost-button" type="button" disabled={!canRelease || !onAction || activeAction === "export_dicom"} onClick={() => onAction?.("export_dicom")}>{activeAction === "export_dicom" ? "Preparing DICOM..." : "Export DICOM (.dcm)"}</button>
       </div>
-      <div className="analysis-mode-banner ruleset" role="status">
+      <div className="analysis-mode-banner" role="status">
         <strong>{isSyntheticCase(selectedCase) ? "Synthetic demonstration / research only" : "Research measurements only"}</strong>
         <span>{fazIndex != null ? "The Alzheimer index is computed from the measured FAZ with published group averages. It is not a validated classifier or a diagnosis." : "No validated disease classifier is connected. Disease risk and confidence are unavailable."}</span>
       </div>
       <div className="analysis-hero-grid">
         <section className="panel patient-overview">
-          <PanelHeader title="Case Overview" badge="Research only" />
-          <dl>
-            <div><dt>Case ID</dt><dd>{selectedCase.id}</dd></div>
-            <div><dt>Age / Sex</dt><dd>{selectedCase.age} / {selectedCase.sex}</dd></div>
-            <div><dt>Scan type</dt><dd>{selectedCase.scanType} · {selectedCase.eye}</dd></div>
-            {faz != null ? <div><dt>Scan size</dt><dd>{scanSizeLabel(result)}</dd></div> : null}
-            <div><dt>Source file</dt><dd>{selectedCase.uploadedFileName ?? "Synthetic fixture"}</dd></div>
-            <div><dt>Context</dt><dd>{selectedCase.context}</dd></div>
-          </dl>
+          <PanelHeader title="Case Overview" />
+          <FactList rows={[
+            ["Age and sex", `${selectedCase.age}, ${selectedCase.sex === "F" ? "female" : "male"}`],
+            ["Scan type", `${selectedCase.scanType} ${selectedCase.eye}`],
+            ...(faz != null ? [["Scan size", scanSizeLabel(result)] as const] : []),
+            ["Source file", selectedCase.uploadedFileName ?? "Synthetic fixture"],
+            ...(isSyntheticCase(selectedCase) ? [["Context", selectedCase.context] as const] : []),
+          ]} />
         </section>
         {fazIndex != null && faz != null ? (
           <RiskAssessmentCard mode="literature" score={fazIndex} signals={[
@@ -82,24 +79,25 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           ]} />
         ) : simulated ? <RiskAssessmentCard score={simulated.risk} confidence={simulated.confidence} signals={rows.slice(0, 3).map((r) => ({ label: r.label.replace(" proxy", "").replace(" (research proxy)", ""), value: r.display }))} /> : (
           <section className="panel ai-assessment">
-          <PanelHeader title="Indeterminate" badge="Classifier unavailable" badgeTone="warning" />
+          <PanelHeader title="Indeterminate" badge="Classifier unavailable" />
           <div className="assessment-copy">
             <p>{classification.finding}</p>
-            <strong>Disease risk: N/A · Disease confidence: N/A</strong>
+            <strong>Disease risk: N/A. Disease confidence: N/A.</strong>
             <span>{classification.recommendation}</span>
           </div>
           </section>
         )}
-        <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} badge={simulated && !measured ? "Simulated" : measured ? "Measured" : "Unavailable"} />
+        <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} />
       </div>
       {faz != null && result?.alzheimerFazZ != null ? (
         <AlzheimerRiskPercentCard estimate={estimateAlzheimerRisk(selectedCase.age, result.alzheimerFazZ)} age={selectedCase.age} fazAreaMm2={faz} fazZ={result.alzheimerFazZ} />
       ) : null}
-      <section className="panel clinical-classification-panel">
-        <PanelHeader title={getClinicalResultLabel(classification.kind)} badge={result?.analysisStatus ?? "Unavailable"} />
-        <div className="classification-evidence">{classification.evidence.map((item) => <span key={item}>{item}</span>)}</div>
-        <p>Vessel segmentation does not establish Alzheimer disease, MCI, or another diagnosis.</p>
-      </section>
+      {classification.evidence.length ? (
+        <section className="panel">
+          <PanelHeader title={getClinicalResultLabel(classification.kind)} />
+          {classification.evidence.map((item) => <p key={item}>{item}</p>)}
+        </section>
+      ) : null}
       <section className="panel octa-analysis">
         <PanelHeader title="Image and Segmentation" badge={isSyntheticCase(selectedCase) ? "Synthetic image" : "Uploaded image"} />
         <div className="analysis-grid">
@@ -112,11 +110,11 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           {mask && selectedCase.uploadedImageUrl ? <AiOverlayPanel src={selectedCase.uploadedImageUrl} mask={mask} outline={faz != null ? result?.fazOutlinePath : null} caseId={selectedCase.id} /> : null}
           {faz != null && result?.fazOutlinePath && selectedCase.uploadedImageUrl ? <FazOverlayPanel src={selectedCase.uploadedImageUrl} outline={result.fazOutlinePath} areaMm2={faz} scanMm={result.scanSizeMm ?? 3} caseId={selectedCase.id} /> : null}
         </div>
-        <p>{mask ? "The vessel mask was returned by the AI segmentation model." : demo && selectedCase.uploadedImageUrl ? "Demo preview: a simple brightness filter stands in because the AI did not run for this image. It is not the AI result." : "The AI did not produce a vessel mask for this case."}</p>
+        <p>{mask ? "The vessel mask was returned by the AI segmentation model. Vessels alone do not show Alzheimer's disease, MCI, or any other diagnosis." : demo && selectedCase.uploadedImageUrl ? "Demo preview: a simple brightness filter stands in because the AI did not run for this image. It is not the AI result." : "The AI did not produce a vessel mask for this case."}</p>
       </section>
       <div className="analysis-footer-grid">
         <section className="panel compact-panel">
-          <PanelHeader title="Analysis Provenance" badge="Recorded metadata" />
+          <PanelHeader title="Analysis Provenance" />
           {result?.analysisStatus !== "measured" ? <p className="prov-summary">The AI did not run on this image{result?.failureReason ? `: ${result.failureReason}` : "."}</p> : null}
           {(() => {
             const rows = analysisProvenance(selectedCase);
@@ -124,29 +122,24 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
             const shown = rows.filter(([, v]) => !empty(v));
             const hidden = rows.filter(([, v]) => empty(v));
             return <>
-              <dl className="prov-list">{shown.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-              {hidden.length ? <details className="prov-more"><summary>{hidden.length} {hidden.length === 1 ? "field" : "fields"} not recorded for this image</summary><dl className="prov-list">{hidden.map(([label]) => <div key={label}><dt>{label}</dt><dd>Not recorded</dd></div>)}</dl></details> : null}
+              <FactList rows={shown} />
+              {hidden.length ? <details className="prov-more"><summary>{hidden.length} {hidden.length === 1 ? "field" : "fields"} not recorded for this image</summary><FactList rows={hidden.map(([label]) => [label, "Not recorded"] as const)} /></details> : null}
             </>;
           })()}
         </section>
         <section className="panel action-stack">
-          <PanelHeader title="Case Actions" badge="Research workflow" />
+          <PanelHeader title="Case Actions" />
           <button className="ghost-button wide" disabled={!onAction || actionState?.patientRecordAdded || activeAction === "add_to_patient"} type="button" onClick={() => onAction?.("add_to_patient")}>
             {actionState?.patientRecordAdded ? "Added to Patient Record" : activeAction === "add_to_patient" ? "Adding..." : "Add to Patient Record"}
           </button>
           <button className="ghost-button wide" disabled={!onAction || actionState?.secondReviewRequested || activeAction === "second_review"} type="button" onClick={() => onAction?.("second_review")}>
             {actionState?.secondReviewRequested ? "Second Review Requested" : activeAction === "second_review" ? "Requesting..." : "Request Second Review"}
           </button>
-          <button className="ghost-button wide" disabled={!canRelease || !onAction || activeAction === "export_dicom"} type="button" onClick={() => onAction?.("export_dicom")}>{activeAction === "export_dicom" ? "Preparing DICOM..." : "Download DICOM (.dcm)"}</button>
           <button className="danger-button wide" disabled={!onAction || activeAction === "delete_scan"} type="button" onClick={() => onAction?.("delete_scan")}>{activeAction === "delete_scan" ? "Deleting..." : "Delete Scan"}</button>
         </section>
       </div>
     </section>
   );
-}
-
-function MetricLine({ label, value }: { label: string; value: string }) {
-  return <div className="metric-line"><span>{label}</span><strong>{value}</strong></div>;
 }
 
 /** Source scan with the AI FAZ boundary (red), the circle of equal area (blue) and its two axes through the FAZ centre. */
@@ -184,7 +177,7 @@ function FazOverlayPanel({ src, outline, areaMm2, scanMm, caseId }: { src: strin
       <circle cx={cx} cy={cy} r={w * 0.012} className="faz-centre" />
       <text x={cx} y={labelBelow ? cy + r + w * 0.09 : cy - r - w * 0.04} textAnchor="middle" fontSize={w * 0.06} className="faz-label">Center of FAZ</text>
     </svg>
-  </div><figcaption className="faz-legend"><span><i className="red" />AI FAZ boundary · {areaMm2.toFixed(3)} mm²</span><span><i className="blue" />Equal-area circle · Ø {diameterMm.toFixed(2)} mm</span></figcaption></figure>;
+  </div><figcaption className="faz-legend"><span><i className="red" />AI FAZ boundary, {areaMm2.toFixed(3)} mm²</span><span><i className="blue" />Equal-area circle, diameter {diameterMm.toFixed(2)} mm</span></figcaption></figure>;
 }
 
 /** Everything the AI found, drawn on the scan itself: vessels tinted through the returned mask, FAZ as an outline. */

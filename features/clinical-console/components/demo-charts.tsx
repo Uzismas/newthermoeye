@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 // One palette for every chart: blues carry the data, amber marks errors / attention. No red-green pairs (colour-blind safe).
 export const chartColor = { deep: "#0b4a75", sky: "#7f9db4", teal: "#4a5a69", amber: "#b87503", grid: "#d4dbe2", ink: "#4a5a69" };
@@ -109,7 +109,7 @@ export function ConfusionMatrix({ tp, fn, fp, tn, labels = ["MCI / AD", "Control
   const rowPos = tp + fn, rowNeg = fp + tn;
   const cell = (n: number, rowTotal: number, good: boolean) => {
     const share = n / rowTotal;
-    const style = (good ? { background: `rgba(11, 74, 117, ${0.12 + share * 0.78})`, color: share > 0.45 ? "#fff" : "#1c2b39" } : { background: `rgba(184, 117, 3, ${0.1 + share * 0.5})`, color: "#6b3a00" }) as CSSProperties;
+    const style = { background: good ? `rgba(11, 74, 117, ${0.08 + share * 0.3})` : `rgba(184, 117, 3, ${0.08 + share * 0.3})` };
     return <div className="cm-cell" style={style}><strong>{n.toLocaleString("en-US")}</strong><span>{Math.round(share * 100)}% of row</span></div>;
   };
   return (
@@ -122,12 +122,12 @@ export function ConfusionMatrix({ tp, fn, fp, tn, labels = ["MCI / AD", "Control
   );
 }
 
-export function HBars({ rows, max, unit = "", label }: { rows: readonly (readonly [string, number, ("warn" | "mute")?])[]; max?: number; unit?: string; label: string }) {
+export function HBars({ rows, max, unit = "", digits, label }: { rows: readonly (readonly [string, number, ("warn" | "mute")?])[]; max?: number; unit?: string; digits?: number; label: string }) {
   const top = max ?? Math.max(...rows.map((r) => r[1]), 1);
   return (
     <div className="hbars" role="img" aria-label={label}>
       {rows.map(([name, v, tone]) => (
-        <div key={name}><span>{name}</span><i><b className={tone ?? ""} style={{ width: `${Math.max(2, (v / top) * 100)}%` }} /></i><em>{v}{unit}</em></div>
+        <div key={name}><span>{name}</span><i><b className={tone ?? ""} style={{ width: `${Math.max(2, (v / top) * 100)}%` }} /></i><em>{digits == null ? v : v.toFixed(digits)}{unit}</em></div>
       ))}
     </div>
   );

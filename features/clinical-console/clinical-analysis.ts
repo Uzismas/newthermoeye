@@ -81,7 +81,7 @@ export function createCaseFromClinicalInput(input: {
   return normalizeCaseRecord({
     id, age: input.age, sex: input.sex, scanType: input.scanType, eye: input.eye,
     riskLevel: "indeterminate", riskScore: null, confidence: null, qualityLabel: "N/A",
-    status: "Analysis unavailable", context: `${input.age}${input.sex} · ${input.scanType}`,
+    status: "Analysis unavailable", context: `${input.age}${input.sex}, ${input.scanType}`,
     density: "N/A", heatmap: "Unavailable", note: "Indeterminate",
     uploadedFileName: input.fileName, uploadedImageUrl: input.uploadedImageUrl, analysisMetrics: input.metrics,
   });
