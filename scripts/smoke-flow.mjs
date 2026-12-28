@@ -101,18 +101,25 @@ try {
       const file = new File([blob], "first-octa.png", { type: "image/png" });
       const transfer = new DataTransfer();
       transfer.items.add(file);
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      // Dropped on the box, the way its label invites; the second upload uses the file picker.
+      const drop = (type) => document.querySelector(".upload-panel .dropzone").dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      if (drop("dragover")) throw new Error("the browser would open the dropped file instead of the upload form");
+      drop("drop");
     })()
   `);
   await waitFor(cdp, `document.body.innerText.includes("first-octa.png selected")`);
-  await clickButton(cdp, "Queue secure screening");
-  await waitFor(cdp, `document.body.innerText.includes("Choose which eye was scanned")`);
-  await cdp.eval(`document.querySelector("[name='eye']").value = "OS"; document.querySelector("[name='consentScreening']").click()`);
-  await clickButton(cdp, "Queue secure screening");
-  await waitFor(cdp, `document.body.innerText.includes("Screening consent is required")`);
-  await cdp.eval(`document.querySelector("[name='consentScreening']").click()`);
-  await clickButton(cdp, "Queue secure screening");
+  // Nothing about the person is filled in for the user: each answer must be given.
+  for (const [message, answer] of [
+    ["Choose which eye was scanned", `document.querySelector("[name='eye']").value = "OS"`],
+    ["Enter the age", `document.querySelector("[name='age']").value = "68"`],
+    ["Choose the sex", `document.querySelector("[name='sex']").value = "F"`],
+    ["Consent is required", `document.querySelector("[name='consent']").click()`],
+  ]) {
+    await clickButton(cdp, "Analyze scan");
+    await waitFor(cdp, `document.querySelector(".form-error")?.innerText.includes(${JSON.stringify(message)})`);
+    await cdp.eval(answer);
+  }
+  await clickButton(cdp, "Analyze scan");
   await waitFor(cdp, `document.body.innerText.includes("Analysis Result") && document.body.innerText.includes("TE-SMOKE-FIRST")`);
   await waitFor(cdp, `document.body.innerText.includes("first-octa.png") && document.body.innerText.includes("16%")`);
   assert.equal(await cdp.eval(`document.body.innerText.includes("Disease risk: N/A")`), true);
@@ -151,14 +158,15 @@ try {
   await waitFor(cdp, `Boolean(document.querySelector("#scan-file"))`);
   await cdp.eval(`(async () => {
     document.querySelector("[name='caseCode']").value = "TE-SMOKE-SECOND";
-    document.querySelector("[name='eye']").value = "OD";
+    for (const [name, value] of [["eye", "OD"], ["age", "70"], ["sex", "M"]]) document.querySelector(\`[name='\${name}']\`).value = value;
+    document.querySelector("[name='consent']").click();
     const canvas = document.createElement("canvas"); canvas.width = 320; canvas.height = 320;
     canvas.getContext("2d").fillRect(0, 0, 320, 320);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     const transfer = new DataTransfer(); transfer.items.add(new File([blob], "second-octa.png", { type: "image/png" }));
     const input = document.querySelector("#scan-file"); input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
-  await clickButton(cdp, "Queue secure screening");
+  await clickButton(cdp, "Analyze scan");
   await waitFor(cdp, `document.body.innerText.includes("Analysis Result") && document.body.innerText.includes("TE-SMOKE-SECOND") && document.body.innerText.includes("42%")`);
   const pair = await cdp.eval(`(async () => Promise.all(["TE-SMOKE-FIRST", "TE-SMOKE-SECOND"].map(async (id) => (await (await fetch("/api/cases/" + id + "/report/preview")).json()).caseRecord.analysisMetrics.vesselDensity)))()`);
   assert.deepEqual(pair, [16, 42], "separate uploads keep separate report measurements");

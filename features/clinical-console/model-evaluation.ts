@@ -9,7 +9,7 @@ export const BENCHMARK = benchmark;
 /** Same images uploaded 5 times through the website: scripts/evaluate_repeat.py. */
 export const REPEAT_RUNS = 45;
 
-/** Data Insights summary of the 9 test scans at the upload form's default age (68): real FAZ, literature-based risk. */
+/** Data Insights summary of the 9 test scans at age 68: real FAZ, literature-based risk. */
 export const SUMMARY_AGE = 68;
 export function testScanSummary() {
   const scans = benchmark.rose.perImage.map(({ id, faz, band }) => {

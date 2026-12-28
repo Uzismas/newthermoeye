@@ -159,7 +159,8 @@ AI provider path; an unknown engine name is stored as `none`.
 
 Only a measured local segmentation result with a usable metric can be approved
 and downloaded as a research PDF. Blocked or unavailable results stay locked.
-The current store is single-process memory; cases are lost at restart and
-uploaded bytes are not persisted. Receipt signatures also become invalid at
+Cases live in shared storage when it is connected (docs/SHARED_STORAGE_TH.md),
+otherwise in single-process memory that is lost at restart. Uploaded bytes are
+not persisted. Receipt signatures also become invalid at
 restart unless a stable `THERMOEYE_ANALYSIS_SIGNING_KEY` is configured. A stable
 key does not make storage durable or suitable for multiple workers.

@@ -31,6 +31,12 @@ export function CasesView({
   const analyzingRef = useRef(false);
   const [progress, setProgress] = useState({ current: 1, total: 1 });
 
+  function onFilesPicked(picked: FileList | null) {
+    setLocalError("");
+    if (picked && picked.length > 1) onFileSelected(`${picked.length} images selected`);
+    else if (picked?.[0]) onFileSelected(`${picked[0].name} selected`);
+  }
+
   // Several images at once: analyse and save them one by one so a bad file never blocks the rest.
   async function runBatch(files: File[], base: Omit<DemoCaseInput, "caseCode">) {
     let measured = 0, blocked = 0;
@@ -64,18 +70,24 @@ export function CasesView({
           <PanelHeader eyebrow="New scan" title="Secure upload" badge="Research" badgeTone="secure" />
           <AiStatusPill status={aiStatus} />
 
-          <label className="dropzone" htmlFor="scan-file">
+          <label
+            className="dropzone"
+            htmlFor="scan-file"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const input = event.currentTarget.querySelector("input");
+              if (!input || !event.dataTransfer.files.length) return;
+              input.files = event.dataTransfer.files;
+              onFilesPicked(input.files);
+            }}
+          >
             <input
               id="scan-file"
               type="file"
               multiple
               accept="image/jpeg,image/png,image/webp,image/tiff,.jpg,.jpeg,.png,.webp,.tif,.tiff"
-              onChange={(event) => {
-                const picked = event.target.files;
-                setLocalError("");
-                if (picked && picked.length > 1) onFileSelected(`${picked.length} images selected`);
-                else if (picked?.[0]) onFileSelected(`${picked[0].name} selected`);
-              }}
+              onChange={(event) => onFilesPicked(event.target.files)}
             />
             <span className="drop-mark" aria-hidden="true" />
             <strong>{uploadLabel}</strong>
@@ -89,7 +101,7 @@ export function CasesView({
             </span>
             <span className="file-picker-button">Choose scan image(s)</span>
             <span className={uploadLabel.endsWith(" selected") ? "upload-state ready" : "upload-state"}>
-              {uploadLabel.endsWith(" selected") ? "Ready for screening" : "No file selected yet"}
+              {uploadLabel.endsWith(" selected") ? "Ready to analyze" : "No file selected yet"}
             </span>
           </label>
 
@@ -100,13 +112,14 @@ export function CasesView({
             </label>
             <label>
               <span>Age</span>
-              <input name="age" type="number" defaultValue="68" aria-label="Patient age" />
+              <input name="age" type="number" min="0" max="120" aria-label="Patient age" />
             </label>
             <label>
               <span>Sex</span>
-              <select name="sex" aria-label="Patient sex" defaultValue="Female">
-                <option>Female</option>
-                <option>Male</option>
+              <select name="sex" aria-label="Patient sex" defaultValue="">
+                <option value="">Choose the sex</option>
+                <option value="F">Female</option>
+                <option value="M">Male</option>
               </select>
             </label>
             <label>
@@ -121,7 +134,6 @@ export function CasesView({
               <span>Scan type</span>
               <select name="scanType" aria-label="Scan type" defaultValue="OCTA macula">
                 <option>OCTA macula</option>
-                <option>OCT retinal layer</option>
                 <option>OCTA widefield</option>
               </select>
             </label>
@@ -141,15 +153,9 @@ export function CasesView({
 
           <div className="consent-box">
             <label>
-              <input type="checkbox" name="consentScreening" defaultChecked /> Screening allowed
+              <input type="checkbox" name="consent" /> The person scanned, or the data owner, allows this research analysis
             </label>
-            <label>
-              <input type="checkbox" name="consentResearch" /> Research allowed
-            </label>
-            <label>
-              <input type="checkbox" name="consentTraining" /> Model training allowed
-            </label>
-            <p className="consent-note">Screening consent is required to upload. These choices are not saved with the case in this research prototype.</p>
+            <p className="consent-note">Required for every upload. This answer is not saved with the case in this research prototype. With several images, the answers above apply to all of them.</p>
           </div>
 
           {localError ? (
@@ -176,7 +182,7 @@ export function CasesView({
               const getField = (name: string) => form?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value ?? "";
 
               if (!file) {
-                setLocalError("Please choose an OCTA image before queueing screening.");
+                setLocalError("Choose an OCTA image first.");
                 return;
               }
 
@@ -186,8 +192,20 @@ export function CasesView({
                 return;
               }
 
-              if (!form?.querySelector<HTMLInputElement>('[name="consentScreening"]')?.checked) {
-                setLocalError("Screening consent is required before a scan can be uploaded.");
+              // Age drives the risk estimate, so a forgotten field must stop the upload, not become a default.
+              if (!getField("age")) {
+                setLocalError("Enter the age of the person scanned.");
+                return;
+              }
+
+              const sex = getField("sex");
+              if (sex !== "F" && sex !== "M") {
+                setLocalError("Choose the sex of the person scanned.");
+                return;
+              }
+
+              if (!form?.querySelector<HTMLInputElement>('[name="consent"]')?.checked) {
+                setLocalError("Consent is required before a scan can be uploaded.");
                 return;
               }
 
@@ -201,7 +219,7 @@ export function CasesView({
               analyzingRef.current = true;
               setIsAnalyzing(true);
               if (files.length > 1) {
-                void runBatch(files, { age: Number(getField("age")), eye, sex: getField("sex") === "Male" ? "M" : "F", scanType: getField("scanType") || "OCTA macula", scanMm: getField("scanMm") })
+                void runBatch(files, { age: Number(getField("age")), eye, sex, scanType: getField("scanType") || "OCTA macula", scanMm: getField("scanMm") })
                   .finally(() => { analyzingRef.current = false; setIsAnalyzing(false); });
                 return;
               }
@@ -209,7 +227,7 @@ export function CasesView({
                 caseCode: getField("caseCode"),
                 age: Number(getField("age")),
                 eye,
-                sex: getField("sex") === "Male" ? "M" : "F",
+                sex,
                 scanType: getField("scanType") || "OCTA macula",
                 scanMm: getField("scanMm"),
               }).then(({ caseRecord, sourceFile }) => onCreateDemoCase(caseRecord, sourceFile)).catch((error: unknown) => {
@@ -218,7 +236,7 @@ export function CasesView({
             }}
             disabled={isQueueing || isAnalyzing}
           >
-            {isQueueing ? "Queueing..." : isAnalyzing ? "Analyzing..." : uploadLabel.endsWith(" images selected") ? `Queue ${uploadLabel.split(" ")[0]} scans` : "Queue secure screening"}
+            {isQueueing ? "Saving..." : isAnalyzing ? "Analyzing..." : uploadLabel.endsWith(" images selected") ? `Analyze ${uploadLabel.split(" ")[0]} scans` : "Analyze scan"}
           </button>
         </section>
 

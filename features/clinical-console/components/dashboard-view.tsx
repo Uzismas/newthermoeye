@@ -216,6 +216,8 @@ function StatusDashboard({
       };
     })
     .filter((row) => row.n > 0);
+  const blockRate = (row: { measured: number; blocked: number }) => row.blocked / Math.max(row.measured + row.blocked, 1);
+  const mostBlocked = eyes.reduce((worst, row) => blockRate(row) > blockRate(worst) ? row : worst, { eye: "", measured: 0, blocked: 0 });
   const queue: Array<[string, number, string]> = [
     ["Quality passed", pct(measured, measured + blocked), "good"],
     ["Review pending", pct(waitingReview, Math.max(measured, 1)), "warn"],
@@ -230,7 +232,7 @@ function StatusDashboard({
         <ChartCard title="Case pipeline" takeaway={`${pct(measured, Math.max(total, 1))}% of cases reach a measured result.`}>
           <HBars label="Case pipeline" rows={pipeline} max={Math.max(total, 1)} />
         </ChartCard>
-        <ChartCard title="Outcome by eye" takeaway="OU scans are blocked most often."
+        <ChartCard title="Outcome by eye" takeaway={mostBlocked.blocked ? `${mostBlocked.eye} scans are blocked most often (${mostBlocked.blocked} of ${mostBlocked.measured + mostBlocked.blocked}).` : "No scan has been blocked."}
           legend={<><LegendItem color={chartColor.deep} label="Measured" /><LegendItem color={chartColor.amber} label="Blocked" /><LegendItem color="#c5d3e2" label="Not evaluated" /></>}>
           <StackedBars label="Analysis outcome by eye" rows={eyes.map((r) => ({ name: r.eye, segs: [
             { n: r.measured, color: chartColor.deep, title: "Measured" },
@@ -493,10 +495,10 @@ function UploadShortcut({ onNavigate }: { onNavigate: () => void }) {
       <PanelHeader eyebrow="Upload New OCTA Scan" title="Upload New OCTA Scan" badge="Raster images" />
       <button className="dropzone compact" type="button" onClick={onNavigate}>
         <span className="drop-mark" aria-hidden="true" />
-        <strong>Drag and drop OCTA images</strong>
-        <small>or browse files</small>
+        <strong>Open the upload form</strong>
+        <small>JPG, PNG, WebP or TIFF, up to 4 MB</small>
       </button>
-      <button className="primary-button wide" type="button" onClick={onNavigate}>Browse Files</button>
+      <button className="primary-button wide" type="button" onClick={onNavigate}>New scan</button>
     </section>
   );
 }
@@ -504,7 +506,7 @@ function UploadShortcut({ onNavigate }: { onNavigate: () => void }) {
 function AiInsightCard() {
   return (
     <section className="panel ai-insight-card" aria-labelledby="ai-insight-title">
-      <PanelHeader eyebrow="Clinical guardrails" title="Screening Safety" badge="Updated" badgeTone="secure" />
+      <PanelHeader eyebrow="Clinical guardrails" title="Measurement Safety" badge="Research only" />
       <p>
         Disease status remains indeterminate. Image quality and modality gates control whether research measurements are available. Report approval records a review decision and does not establish clinical validation.
       </p>
