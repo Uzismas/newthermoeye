@@ -188,7 +188,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
     window.scrollTo(0, 0);
     startNavigation(async () => {
       router.push(`/console/${viewId}`, { scroll: false });
-      // Long enough for one wiggle: pages are prebuilt, so the loader would otherwise only flash.
+      // Pages are prebuilt, so without a minimum the loader would only flash.
       await new Promise((resolve) => setTimeout(resolve, 500));
     });
   }
