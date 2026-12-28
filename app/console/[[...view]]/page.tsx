@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import type { ViewId } from "@/features/clinical-console/types";
 
 const viewIds: ViewId[] = [
@@ -15,21 +14,13 @@ const viewIds: ViewId[] = [
   "settings",
 ];
 
-const viewSet = new Set<string>(viewIds);
+// Prebuilt, so changing page does not wait for the server; any other address is a 404.
+export const dynamicParams = false;
 
-type ConsolePageProps = {
-  params: Promise<{
-    view?: string[];
-  }>;
-};
+export function generateStaticParams() {
+  return [{ view: [] as string[] }, ...viewIds.map((view) => ({ view: [view as string] }))];
+}
 
-export default async function ConsolePage({ params }: ConsolePageProps) {
-  const { view: segments = [] } = await params;
-  const [view = "dashboard", extraSegment] = segments;
-
-  if (extraSegment || !viewSet.has(view)) {
-    notFound();
-  }
-
+export default function ConsolePage() {
   return null;
 }

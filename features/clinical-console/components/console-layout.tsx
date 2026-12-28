@@ -26,10 +26,12 @@ export function Sidebar({
   aiStatus,
   activeView,
   activeSubview,
+  onNavigate,
   onSubviewClick,
 }: {
   aiStatus: AiStatus;
   activeView: ViewId;
+  onNavigate: (viewId: ViewId) => void;
   activeSubview?: string;
   onSubviewClick?: (subview: string) => void;
 }) {
@@ -105,6 +107,7 @@ export function Sidebar({
                   href={`/console/${item.id}`}
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setMenuOpen(false)}
+                  onNavigate={(event) => { event.preventDefault(); onNavigate(item.id); }}
                 >
                   <span className="nav-icon-wrap" aria-hidden="true">
                     {(() => { const Icon = navIcons[item.id]; return <Icon size={18} strokeWidth={1.8} />; })()}

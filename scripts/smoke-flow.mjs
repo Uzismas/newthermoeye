@@ -69,8 +69,11 @@ try {
   await submitLogin(cdp);
   await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
 
+  await cdp.eval(`window.scrollTo(0, 500)`);
   await clickButton(cdp, "Queue new scan");
-  await waitFor(cdp, `document.body.innerText.includes("Case intake and upload")`);
+  await waitFor(cdp, `Boolean(document.querySelector(".logo-loading"))`);
+  await waitFor(cdp, `document.body.innerText.includes("Case intake and upload") && !document.querySelector(".logo-loading")`);
+  assert.equal(await cdp.eval(`window.scrollY`), 0, "a new page opens at its top");
   await cdp.eval(`
     (async () => {
       const input = document.querySelector("#scan-file");
@@ -184,6 +187,22 @@ try {
   await mkdir("output/playwright", { recursive: true });
   const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
   await writeFile(screenshotPath, Buffer.from(screenshot.data, "base64"));
+
+  // A batch names the file it could not use and says why, after it has moved on to the case list.
+  await clickButton(cdp, "New scan");
+  await waitFor(cdp, `Boolean(document.querySelector("#scan-file"))`);
+  await cdp.eval(`(async () => {
+    const canvas = document.createElement("canvas"); canvas.width = 320; canvas.height = 320;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], "batch-octa.png", { type: "image/png" }));
+    transfer.items.add(new File([new Uint8Array(4 * 1024 * 1024 + 1)], "too-big.png", { type: "image/png" }));
+    const input = document.querySelector("#scan-file"); input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+    for (const [name, value] of [["eye", "OD"], ["age", "70"], ["sex", "M"]]) document.querySelector("[name='" + name + "']").value = value;
+    document.querySelector("[name='consent']").click();
+  })()`);
+  await clickButton(cdp, "Analyze 2 scans");
+  await waitFor(cdp, `(() => { const notice = document.querySelector(".workspace-notice")?.innerText ?? ""; return notice.includes("1 measured") && notice.includes("too-big.png") && notice.includes("4 MB"); })()`);
 
   console.log(`Smoke flow passed: two isolated fixture uploads -> selected measurements -> research review/report -> audit. No external providers.`);
   console.log(`Screenshot: ${screenshotPath}`);

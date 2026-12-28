@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useAiStatus } from "./components/ai-status";
 import { AnalysisView } from "./components/analysis-view";
 import { CasesView } from "./components/cases-view";
@@ -13,6 +13,7 @@ import { DemoView } from "./components/demo-view";
 import { GovernanceView } from "./components/governance-view";
 import { InsightsView } from "./components/insights-view";
 import { LoginGate } from "./components/login-gate";
+import { LogoLoading } from "./components/logo-loading";
 import { PerformanceView } from "./components/performance-view";
 import { ReportView } from "./components/report-view";
 import { formatPercent, normalizeCaseRecord } from "./clinical-analysis";
@@ -89,6 +90,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
   const [performanceSubview, setPerformanceSubview] = useState("overview");
   const [governanceSubview, setGovernanceSubview] = useState("data-overview");
   const activeView = getViewFromPathname(pathname) ?? initialView;
+  const [isNavigating, startNavigation] = useTransition();
 
   const selectedCase = useMemo(
     () => caseRecords.find((caseRecord) => caseRecord.id === selectedCaseId)
@@ -170,16 +172,25 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
 
   if (!sessionUser) {
     return (
-      <LoginGate
-        errorMessage={loginError}
-        isLoading={isLoginLoading}
-        onLogin={handleLogin}
-      />
+      <>
+        <LoginGate
+          errorMessage={loginError}
+          isLoading={isLoginLoading}
+          onLogin={handleLogin}
+        />
+        {isLoginLoading ? <LogoLoading /> : null}
+      </>
     );
   }
 
   function navigate(viewId: ViewId) {
-    router.push(`/console/${viewId}`, { scroll: false });
+    if (viewId === activeView) return;
+    window.scrollTo(0, 0);
+    startNavigation(async () => {
+      router.push(`/console/${viewId}`, { scroll: false });
+      // Long enough for one wiggle: pages are prebuilt, so the loader would otherwise only flash.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
   }
 
   async function handleLogin(credentials: { email: string; password: string }) {
@@ -373,9 +384,11 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
 
   return (
     <div className="app-shell">
+      {isNavigating ? <LogoLoading /> : null}
       <Sidebar
         aiStatus={aiStatus}
         activeView={activeView}
+        onNavigate={navigate}
         activeSubview={activeView === "performance" ? performanceSubview : activeView === "governance" ? governanceSubview : undefined}
         onSubviewClick={(sub) => {
           if (activeView === "performance") setPerformanceSubview(sub);
