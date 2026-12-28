@@ -259,7 +259,8 @@ class OCTAEngineTests(unittest.TestCase):
         logits[:, 2, :20, :20] = 1000  # a second dark blob far from the fovea is not the FAZ
         def run(_outputs, feeds):
             tensors.append(feeds["image"])
-            return [logits, scan_logits]
+            centre_only = len(tensors) == 2  # the centre of a 6 mm scan looks like a 3 mm scan
+            return [logits, np.array([[-4.0, -4.0]], dtype=np.float32) if centre_only else scan_logits]
         fake = SimpleNamespace(get_inputs=lambda: [SimpleNamespace(name="image")], run=run)
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "model.onnx"
@@ -291,6 +292,36 @@ class OCTAEngineTests(unittest.TestCase):
         self.assertEqual(result["provenance"]["model_sha256"], "a" * 64)
         self.assertEqual(result["classification"]["label"], "indeterminate")
         self.assertIsNone(result["classification"]["confidence"])
+
+    def test_a_scan_wider_than_six_mm_gets_no_faz_numbers_until_its_size_is_known(self):
+        """The network knows only 3 and 6 mm, so a 12 mm scan was called 6 mm, "100% sure", and its FAZ came out four times too small."""
+        faz = np.full((3, 384, 384), -9.0); faz[2, 135:173, 173:211] = 9.0  # a little above the middle
+        centre_says_six = 0.99
+        def run(_gray, scan_mm=None):
+            calls.append(_gray)
+            return pipeline._sigmoid(faz), np.array([0.999 if len(calls) == 1 else centre_says_six, 0.0]), "a" * 64
+        scan = textured_gray().resize((256, 256)); ImageDraw.Draw(scan).rectangle((115, 90, 140, 115), fill=2)
+        def analyse(**size):
+            calls.clear()
+            return pipeline.analyze_octa(encoded(scan), **size)["measurements"]
+        calls = []
+        with patch.object(pipeline, "_run_network", run):
+            wide = analyse()
+            self.assertEqual([view.shape for view in calls], [(256, 256), (128, 128)], "the second look is at half the scan")
+            dark_rows, dark_columns = np.nonzero(calls[1] < 0.05)
+            self.assertAlmostEqual(dark_rows.mean(), 64, delta=4, msg="centred on the FAZ")
+            self.assertAlmostEqual(dark_columns.mean(), 64, delta=4)
+            self.assertEqual(wide["scan_size"], {"mm": None, "source": "too_wide", "confidence": None, "tested": False})
+            for key in ("faz_area_mm2", "alzheimer_faz_index", "alzheimer_faz_band", "alzheimer_faz_z", "faz_outline_path", "faz_mask_data_url", "perfusion_density"):
+                self.assertIsNone(wide[key], key)
+            self.assertIsNotNone(wide["vessel_density"])
+            told = analyse(scan_mm=12.0)
+            self.assertEqual((len(calls), told["scan_size"]["mm"]), (1, 12.0), "a size from the operator is never second-guessed")
+            self.assertAlmostEqual(told["faz_area_mm2"], (38 * 12 / 384) ** 2, delta=0.25)
+            centre_says_six = 0.94
+            six = analyse()
+            self.assertEqual((six["scan_size"]["mm"], six["scan_size"]["source"]), (6.0, "model"))
+            self.assertIsNotNone(six["alzheimer_faz_index"])
 
     def test_wide_scans_are_read_in_six_mm_windows_and_stitched(self):
         windows = []

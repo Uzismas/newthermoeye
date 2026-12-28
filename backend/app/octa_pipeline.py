@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageChops, UnidentifiedImageError
 
 MODEL_ROOT = Path(__file__).resolve().parents[1] / "models"
-PIPELINE_VERSION = "octa-measurement-2026.12.28.2"
+PIPELINE_VERSION = "octa-measurement-2026.12.28.3"
 PREPROCESSING_VERSION = "octa-luma-u16-v4"
 MAX_PIXELS = 16_000_000
 # Larger exports are reduced to this before any analysis: a 4000 px upload needed 626 MB and killed the 512 MB host,
@@ -38,6 +38,12 @@ ONNX_MODEL_PATHS = (
 ONNX_THRESHOLD = 0.5
 NET_SIZE = 384  # fixed network input, see backend/train/train_octa_multi.py
 TILE_MM = 6.0  # wider scans are read in 6 mm windows, the widest view the network was trained on
+# The network only knows 3 and 6 mm and calls anything wider 6 mm. Half of a real 6 mm scan, cut around the FAZ, looks like
+# 3 mm, so if that still looks like 6 mm the scan is wider. The threshold was chosen on one half of the people. On the others it
+# flags 0 of 145 scans of 3 mm, 1 of 187 of 6 mm and 56 of 56 of 12 mm centred near the fovea (WOIVES crops), and no 12 mm
+# scan gets a FAZ area any more, wherever it is centred.
+# shortcut: only 19 of 112 scans of 8 and 9 mm are caught; train the network on more widths to size them.
+WIDER_THAN_SIX_MM = 0.95
 TESTED_SCAN_MM = (3.0, 6.0)  # scan sizes with expert-labelled vessels and FAZ; 8 and 12 mm were tested for vessels only
 
 
@@ -229,6 +235,7 @@ class Segmentation(NamedTuple):
     six_mm_probability: float | None
     other_modality_probability: float | None  # an OCT cross-section rather than an en-face OCTA scan
     model_hash: str | None
+    wider_than_six_mm: bool = False
 
 
 def _run_network(gray: np.ndarray, scan_mm: float | None = None) -> tuple[np.ndarray, np.ndarray, str]:
@@ -277,10 +284,22 @@ def _window_starts(length: int) -> np.ndarray:
     return np.linspace(0, length - NET_SIZE, -(-length // NET_SIZE)).round().astype(int)
 
 
+def _half_around(gray: np.ndarray, faz: np.ndarray) -> np.ndarray:
+    """Half the width and height of the scan, centred on the FAZ, or on the middle when no FAZ was found."""
+    def cut(length: int, share: float) -> slice:
+        half = length // 2
+        start = int(np.clip(share * length - half / 2, 0, length - half))
+        return slice(start, start + half)
+    y, x = (float(axis.mean()) / len(faz) for axis in np.nonzero(faz)) if faz.any() else (0.5, 0.5)
+    return gray[cut(gray.shape[0], y), cut(gray.shape[1], x)]
+
+
 def _trained_segmentation(gray: np.ndarray, scan_mm: float | None = None) -> Segmentation:
     (vessel, fine, faz), (six_mm, other_modality), model_hash = _run_network(gray, scan_mm)
     mask = Image.fromarray(np.uint8(vessel > ONNX_THRESHOLD) * 255).resize((gray.shape[1], gray.shape[0]), Image.Resampling.NEAREST)
-    return Segmentation(np.asarray(mask) > 0, float((np.maximum(vessel, fine) > ONNX_THRESHOLD).mean()), _faz_from_network(faz, gray), float(six_mm), float(other_modality), model_hash)
+    faz_mask = _faz_from_network(faz, gray)
+    wider = scan_mm is None and six_mm > 0.5 and other_modality <= 0.5 and bool(_run_network(_half_around(gray, faz_mask))[1][0] > WIDER_THAN_SIX_MM)
+    return Segmentation(np.asarray(mask) > 0, float((np.maximum(vessel, fine) > ONNX_THRESHOLD).mean()), faz_mask, float(six_mm), float(other_modality), model_hash, wider)
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
@@ -473,12 +492,14 @@ def _alzheimer_faz_index(faz_mm2: float) -> dict[str, Any]:
     return {"score": round(float(score), 3), "band": "low" if score < 0.35 else "moderate" if score < 0.65 else "high", "faz_z": round(z, 2)}
 
 
-def _scan_size(requested_mm: float | None, six_mm_probability: float | None) -> dict[str, Any]:
-    """The operator's scan size wins; otherwise the network's 3-or-6 mm guess; otherwise 3 mm is assumed."""
+def _scan_size(requested_mm: float | None, six_mm_probability: float | None, wider_than_six_mm: bool = False) -> dict[str, Any]:
+    """The operator's scan size wins; otherwise the network's 3-or-6 mm guess, or none for a wider scan; otherwise 3 mm is assumed."""
     if requested_mm is not None:
         return {"mm": requested_mm, "source": "operator", "confidence": None, "tested": requested_mm in TESTED_SCAN_MM}
     if six_mm_probability is None:
         return {"mm": 3.0, "source": "assumed", "confidence": None, "tested": True}
+    if wider_than_six_mm:
+        return {"mm": None, "source": "too_wide", "confidence": None, "tested": False}
     six = six_mm_probability > 0.5
     return {"mm": 6.0 if six else 3.0, "source": "model", "confidence": round(max(six_mm_probability, 1 - six_mm_probability), 3), "tested": True}
 
@@ -486,8 +507,8 @@ def _scan_size(requested_mm: float | None, six_mm_probability: float | None) -> 
 def _measure(segmentation: Segmentation, engine: str, gray: np.ndarray, scan_mm: float | None = None) -> dict[str, Any]:
     mask, faz = segmentation.vessel, segmentation.faz
     height, width = mask.shape
-    scan = _scan_size(scan_mm, segmentation.six_mm_probability)
-    faz_mm2 = float(faz.mean()) * scan["mm"] ** 2
+    scan = _scan_size(scan_mm, segmentation.six_mm_probability, segmentation.wider_than_six_mm)
+    faz_mm2 = float(faz.mean()) * (scan["mm"] or 0) ** 2  # without a size there is no area, so nothing below reports one
     # An empty or frame-filling region means the FAZ was not found, so no index is reported.
     faz_ok = 0.02 <= faz_mm2 <= 1.5
     index = _alzheimer_faz_index(faz_mm2) if faz_ok else None
@@ -542,7 +563,7 @@ def analyze_octa(data: bytes, filename: str | None = None, *, scan_mm: float | N
         "limitations": [
             "Vessel segmentation measurements only; no disease classification or clinical validation.",
             "Central non-vessel fraction is a research proxy. Perfusion density counts pixels above the FAZ noise floor; its absolute value is not comparable with device-reported numbers.",
-            "FAZ area depends on the scan size in mm: check it when the model guessed it. The Alzheimer index reference is the superficial plexus. The Alzheimer FAZ index converts FAZ area with published group averages; it is not a validated classifier, has no measured accuracy, and is not a diagnosis.",
+            "FAZ area depends on the scan size in mm: check it when the model guessed it. The model knows 3 and 6 mm only; a scan that looks wider gets no FAZ area until its size is given. The Alzheimer index reference is the superficial plexus. The Alzheimer FAZ index converts FAZ area with published group averages; it is not a validated classifier, has no measured accuracy, and is not a diagnosis.",
             "Modality preflight uses filename terms and simple image statistics, not a validated image classifier; some non-OCTA images may still pass.",
         ],
     }
