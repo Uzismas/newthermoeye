@@ -72,6 +72,14 @@ const { FAZ_INDEX_RANGE } = require(base + "alzheimer-risk.ts");
 assert.deepEqual(FAZ_INDEX_RANGE.map((v) => v.toFixed(2)), ["0.26", "0.72"]);
 const indexed = normalizeCaseRecord({ ...measured, analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, fazAreaMm2: 0.285, alzheimerFazIndex: 0.5, alzheimerFazZ: 0.2, scanSizeSource: "operator", scanSizeMm: 3 })) });
 assert.match(render(AnalysisView, { selectedCase: indexed }), /only run from 0\.26 to 0\.72/);
+// The score ring and the risk percentage come from the same FAZ, so both cards must name the same band.
+for (const [z, level, name] of [[-1.87, "low", "Low"], [0.6, "moderate", "Moderate"], [3, "high", "High"]]) {
+  const score = 1 / (1 + Math.exp(-(0.33 * z - 0.33 ** 2 / 2)));
+  const html = render(AnalysisView, { selectedCase: normalizeCaseRecord({ ...indexed, age: 67, analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, fazAreaMm2: 0.285, alzheimerFazIndex: score, alzheimerFazZ: z, scanSizeSource: "operator", scanSizeMm: 3 })) }) });
+  assert.deepEqual([...html.matchAll(/score-level (\w+)/g)].map((m) => m[1]), [level, level]);
+  assert.ok(html.includes(`${score.toFixed(2)} out of 1, ${name} band`));
+  assert.match(html, /Not a validated classifier/);
+}
 // The public demo password is offered only while it is the one that works.
 const { LoginGate } = require(base + "components/login-gate.tsx");
 process.env.NEXT_PUBLIC_DEMO_PASSWORD = "pilot-access";
