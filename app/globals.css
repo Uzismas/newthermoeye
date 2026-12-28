@@ -3473,14 +3473,23 @@ figure.scan-panel { margin: 0; }
 .al-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 40%, rgba(13, 32, 64, 0.55), rgba(4, 12, 24, 0.78)); backdrop-filter: blur(6px); animation: al-fade 0.25s ease-out; }
 .al-card { width: min(440px, 100%); display: grid; justify-items: center; gap: 10px; padding: 30px 28px 24px; border-radius: 18px; color: #e6f3fb; text-align: center;
   background: linear-gradient(160deg, rgba(13, 32, 64, 0.94), rgba(7, 22, 40, 0.96)); border: 1px solid rgba(125, 211, 252, 0.22); box-shadow: 0 24px 60px rgba(2, 12, 28, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
-.al-visual { width: 168px; height: 168px; }
-.al-retina { width: 100%; height: 100%; overflow: visible; }
-.al-disc { fill: #04101f; }
-.al-rim { fill: none; stroke: rgba(56, 189, 248, 0.55); stroke-width: 1.5; }
-.al-vessel { fill: none; stroke: #e0f2fe; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 220; opacity: 0.85; animation: al-draw 3.2s ease-in-out infinite; }
-.al-beam { animation: al-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.al-faz { fill: #020812; stroke: rgba(14, 165, 233, 0.6); stroke-width: 1.5; }
-.al-faz-ring { fill: none; stroke: #22d3ee; stroke-width: 2; transform-origin: 100px 100px; animation: al-pulse 1.8s ease-out infinite; }
+.al-visual { position: relative; width: 240px; height: 240px; }
+.al-lens { position: absolute; inset: 14px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle, #0b2a45, #030a14 75%); }
+.al-zoom, .al-scan, .al-grid { position: absolute; inset: 0; }
+.al-zoom { animation: al-drift 9s ease-in-out infinite alternate; transition: scale 1.4s cubic-bezier(0.4, 0, 0.2, 1); }
+.al-scan { background: var(--scan, none) center / cover; filter: grayscale(1) brightness(0.62) contrast(1.1); }
+.al-lit { filter: grayscale(1) contrast(1.9) brightness(1.15) sepia(1) hue-rotate(150deg) saturate(3.2); animation: al-reveal 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.al-grid { background: repeating-linear-gradient(0deg, rgba(125, 211, 252, 0.1) 0 1px, transparent 1px 21px), repeating-linear-gradient(90deg, rgba(125, 211, 252, 0.1) 0 1px, transparent 1px 21px); box-shadow: inset 0 0 38px 12px rgba(2, 8, 18, 0.85); border-radius: 50%; }
+.al-beam { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: linear-gradient(to bottom, transparent, rgba(34, 211, 238, 0.32)); border-bottom: 2px solid #a5f3fc; box-shadow: 0 10px 14px -8px rgba(103, 232, 249, 0.9); animation: al-scan 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.al-hud { position: absolute; inset: 0; fill: none; }
+.al-ticks { stroke: rgba(125, 211, 252, 0.6); stroke-width: 5; stroke-dasharray: 0.6 5.4; }
+.al-rim { stroke: rgba(56, 189, 248, 0.55); stroke-width: 1.5; }
+.al-sweep { stroke: #22d3ee; stroke-width: 2.5; stroke-linecap: round; transform-origin: 120px 120px; animation: al-spin 3.2s linear infinite; }
+.al-reticle { stroke: rgba(224, 242, 254, 0.85); stroke-width: 1.5; opacity: 0; transform-origin: 120px 120px; transform: scale(1.7); transition: opacity 0.5s, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (max-height: 760px) { .al-visual { zoom: 0.68; } .al-card { padding-block: 18px 16px; gap: 6px; } }
+/* Measuring the FAZ: move in on the centre of the scan and lock the reticle. */
+.al-visual:is([data-stage="2"], [data-stage="3"]) .al-zoom { scale: 1.7; }
+.al-visual:is([data-stage="2"], [data-stage="3"]) .al-reticle { opacity: 1; transform: scale(1); }
 .al-eyebrow { margin: 6px 0 0; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: #67e8f9; font-weight: 700; }
 .al-card h2 { margin: 0; font-size: 1.32rem; color: #fff; }
 .al-batch { width: 100%; display: grid; gap: 6px; font-size: 0.84rem; color: #bae6fd; }
@@ -3499,13 +3508,12 @@ figure.scan-panel { margin: 0; }
 .al-status { margin: 4px 0 0; font-size: 0.82rem; line-height: 1.5; color: #bae6fd; max-width: 34ch; }
 .al-timer { margin: 0; font-size: 0.76rem; color: rgba(186, 230, 253, 0.6); font-variant-numeric: tabular-nums; }
 @keyframes al-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes al-draw { 0% { stroke-dashoffset: 220; } 45%, 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -220; } }
-@keyframes al-scan { from { transform: translateY(0); } to { transform: translateY(260px); } }
-@keyframes al-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes al-drift { from { transform: scale(1.04); } to { transform: scale(1.14) translate(1.5%, -1.5%); } }
+@keyframes al-reveal { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 62% { clip-path: inset(0); opacity: 1; } 82% { clip-path: inset(0); opacity: 1; } 100% { clip-path: inset(0); opacity: 0; } }
+@keyframes al-scan { 0% { transform: translateY(-64px); opacity: 1; } 62% { transform: translateY(148px); opacity: 1; } 70%, 100% { transform: translateY(160px); opacity: 0; } }
 @keyframes al-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .al-backdrop, .al-beam, .al-faz-ring, .al-stages li.active .al-dot { animation: none; }
-  .al-vessel { animation: none; stroke-dashoffset: 0; }
+  .al-backdrop, .al-zoom, .al-lit, .al-sweep, .al-stages li.active .al-dot { animation: none; }
   .al-beam { display: none; }
 }
 .ad-age-grid:has(li.mine) li:not(.mine) { opacity: 0.68; }
