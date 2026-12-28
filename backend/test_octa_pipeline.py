@@ -80,11 +80,30 @@ class OCTAPipelineInputTests(unittest.TestCase):
                 self.assertEqual(result["analysis_status"], "measured")
                 self.assert_safe(result)
 
-    def test_rgba_and_palette_match_declared_luma_conversion(self):
+    def test_single_colour_scans_measure_like_their_grayscale_original(self):
+        scan = textured_gray(256)
+        expected = pipeline._load_grayscale(encoded(scan))[0]
+        black = Image.new("L", scan.size)
+        for name, planes in {"red": (scan, black, black), "green": (black, scan, black), "blue": (black, black, scan)}.items():
+            with self.subTest(colour=name):
+                image = Image.merge("RGB", planes)
+                np.testing.assert_array_equal(pipeline._load_grayscale(encoded(image))[0], expected)
+                self.assertNotEqual(pipeline.analyze_octa(encoded(image), "scan.png")["analysis_status"], "quality_blocked")
+
+    def test_heat_map_is_refused_because_its_colours_are_not_brightness(self):
+        gray = np.asarray(textured_gray(256), dtype=np.float32) / 255
+        jet = np.stack([np.clip(1.5 - np.abs(4 * gray - centre), 0, 1) for centre in (3, 2, 1)], axis=-1)
+        result = pipeline.analyze_octa(encoded(Image.fromarray((jet * 255).astype(np.uint8))), "density.png")
+        self.assertEqual(result["analysis_status"], "modality_blocked")
+        self.assertIn("colour-coded map", result["failure_reason"])
+        self.assertIsNone(result["measurements"])
+
+    def test_rgba_and_palette_match_declared_conversion(self):
         for image in (textured_color().convert("RGBA"), textured_color().convert("P")):
             with self.subTest(mode=image.mode):
                 gray, _, _, metadata, _ = pipeline._load_grayscale(encoded(image))
-                np.testing.assert_array_equal(gray, np.asarray(image.convert("L"), dtype=np.float32) / 255)
+                self.assertIn("Brightest colour channel", metadata["grayscale_conversion"])
+                np.testing.assert_array_equal(gray, np.asarray(image.convert("RGB"), dtype=np.float32).max(axis=2) / 255)
                 self.assertEqual(metadata["original_mode"], image.mode)
                 result = pipeline.analyze_octa(encoded(image), "scan.png")
                 self.assertEqual(result["analysis_status"], "measured")

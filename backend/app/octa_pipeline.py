@@ -19,11 +19,11 @@ from uuid import uuid4
 import warnings
 
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageChops, UnidentifiedImageError
 
 MODEL_ROOT = Path(__file__).resolve().parents[1] / "models"
-PIPELINE_VERSION = "octa-measurement-2026.12.28"
-PREPROCESSING_VERSION = "octa-luma-u16-v3"
+PIPELINE_VERSION = "octa-measurement-2026.12.28.2"
+PREPROCESSING_VERSION = "octa-luma-u16-v4"
 MAX_PIXELS = 16_000_000
 # Larger exports are reduced to this before any analysis: a 4000 px upload needed 626 MB and killed the 512 MB host,
 # and the content gate only knows the texture of scans near their native 300-1000 px.
@@ -55,11 +55,23 @@ def _limit_side(image: Image.Image, max_side: int) -> np.ndarray:
     return np.asarray(image)
 
 
+def _clipped(plane: Image.Image) -> float:
+    return sum(plane.histogram()[250:]) / (plane.width * plane.height)
+
+
+def _is_heat_map(rgb: np.ndarray) -> bool:
+    """Density and thickness maps run from blue to red and never get dark; an OCTA scan always has dark areas."""
+    red_minus_blue = rgb[..., 0] - rgb[..., 2]
+    both_ends = min(float((red_minus_blue > 24).mean()), float((red_minus_blue < -24).mean())) > 0.05
+    return both_ends and float(np.percentile(rgb.max(axis=2), 5)) > 0.40 * 255
+
+
 def _load_grayscale(data: bytes, expected_format: str | None = None, max_side: int = MAX_SIDE) -> tuple[np.ndarray, int, int, dict[str, Any], float]:
     """Decode once, checking size before allocating pixels.
 
-    Colour uses ITU-R 601 luma with alpha ignored. Unsigned 16-bit grayscale
-    uses a fixed 65535 divisor, never per-image contrast stretching.
+    Colour scans use the brightest channel: luma weighs red 30% and blue 11%, so scans exported in one of those
+    colours looked too dark and were refused. Luma stays for near-gray images and for palettes such as orange that
+    fill one channel early. Unsigned 16-bit grayscale uses a fixed 65535 divisor, never per-image contrast stretching.
     """
     try:
         with warnings.catch_warnings():
@@ -86,20 +98,27 @@ def _load_grayscale(data: bytes, expected_format: str | None = None, max_side: i
                         raise OCTAInputError("Only unsigned 16-bit integer grayscale is supported.")
                     gray = _limit_side(Image.fromarray(values.astype(np.float32) / 65535.0), max_side)
                     conversion = "Unsigned 16-bit grayscale / 65535; fixed full-range normalization"
-                    color_fraction = 0.0
+                    color_fraction, heat_map = 0.0, False
                 elif original_mode in {"1", "L", "LA", "P", "RGB", "RGBA", "CMYK", "YCbCr"}:
-                    gray = _limit_side(image.convert("L"), max_side).astype(np.float32) / 255.0
+                    source = image.convert("L")
                     conversion = "Pillow ITU-R 601 luma (0.299R + 0.587G + 0.114B) / 255; alpha ignored"
                     sample = image.copy()
                     sample.thumbnail((512, 512), Image.Resampling.NEAREST)
                     rgb = np.asarray(sample.convert("RGB"), dtype=np.int16)
                     color_fraction = float((rgb.max(axis=2) - rgb.min(axis=2) > 24).mean())
+                    heat_map = _is_heat_map(rgb)
+                    if color_fraction > COLOR_FRACTION_WARNING_THRESHOLD:
+                        red, green, blue = image.convert("RGB").split()
+                        brightest = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+                        if _clipped(brightest) <= _clipped(source) + 0.02:
+                            source, conversion = brightest, "Brightest colour channel / 255; alpha ignored"
+                    gray = _limit_side(source, max_side).astype(np.float32) / 255.0
                 else:
                     raise OCTAInputError("Unsupported image mode; export an 8-bit or unsigned 16-bit scan.")
                 metadata = {
                     "original_mode": original_mode, "original_channels": len(image.getbands()),
                     "decoded_channels": 1, "decoded_format": decoded_format,
-                    "grayscale_conversion": conversion,
+                    "grayscale_conversion": conversion, "heat_map": heat_map,
                 }
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise OCTAInputError("Uploaded file is not a safe, readable image.") from exc
@@ -123,7 +142,7 @@ def _modality_gate(color_fraction: float, filename: str | None) -> dict[str, Any
     }
 
 
-def _content_gate(gray: np.ndarray, color_fraction: float = 0.0) -> dict[str, Any]:
+def _content_gate(gray: np.ndarray, color_fraction: float = 0.0, heat_map: bool = False) -> dict[str, Any]:
     """Reject inputs that cannot be an en-face OCTA scan, before the model sees them.
 
     Limits come from 1,670 real scans (ROSE-O, ROSSA, OCTA-500, OCTAGON) and their darkened, blurred and enlarged copies:
@@ -142,6 +161,7 @@ def _content_gate(gray: np.ndarray, color_fraction: float = 0.0) -> dict[str, An
     tiles = g[:h, :w].reshape(h // 16, 16, w // 16, 16).swapaxes(1, 2).reshape(-1, 256)
     flat = float((tiles.std(1) < 0.035).mean()) if tiles.size else 1.0
     checks = [
+        (heat_map, "a colour-coded map such as vessel density, not the scan itself"),
         (lag1 < 0.25, "pixel noise without connected vessel structure"),
         (detail < 0.08, "no fine vessel detail (smooth gradient or flat image)"),
         (extremes > 0.60, "mostly pure black and white pixels (graphic, not a scan)"),
@@ -529,7 +549,7 @@ def analyze_octa(data: bytes, filename: str | None = None, *, scan_mm: float | N
     if modality_gate["status"] == "blocked":
         result.update(analysis_status="modality_blocked", failure_reason=modality_gate["reason"])
         return result
-    content = _content_gate(gray, color_fraction)
+    content = _content_gate(gray, color_fraction, metadata["heat_map"])
     result["modality_gate"]["content_checks"] = content
     if content["status"] == "blocked" and not quality["blocked"]:
         result["modality_gate"].update(status="blocked", reason=content["reason"])

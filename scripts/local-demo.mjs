@@ -152,7 +152,7 @@ function inspectModel() {
       engine: "onnx_vessel_unet", model_hash: digest,
       model_version: `octa-vessel-unet-sha256:${digest}`,
       artifact: relative(artifact), expected_hash: card.artifact_sha256 ?? null,
-      task: card.model_task ?? "unknown", pipeline_version: "octa-measurement-2026.12.28",
+      task: card.model_task ?? "unknown", pipeline_version: "octa-measurement-2026.12.28.2",
       preprocessing_version: card.preprocessing_version ?? null,
       error: digest === card.artifact_sha256 ? null : "Artifact SHA256 does not match model_card.json.",
     };
