@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCaseClassification } from "@/features/clinical-console/clinical-analysis";
 import { canReleaseResearchReport, defaultCaseReview } from "@/features/clinical-console/case-state";
+import { REPORT_IMAGE_KEYS } from "@/features/clinical-console/report-images";
 import { buildReportPdf } from "@/features/clinical-console/server/report-pdf";
 import {
   addAudit,
@@ -46,10 +47,16 @@ export async function POST(request: Request, context: CaseRouteContext) {
     return apiError("FORBIDDEN", "Doctor approval is required before downloading a report PDF.", 403);
   }
 
+  // Pictures are optional: the report is still released without them. Only JPEGs the PDF writer can read are embedded.
+  const body = (await request.json().catch(() => null)) as { images?: Record<string, unknown> } | null;
+  const images = Object.fromEntries(REPORT_IMAGE_KEYS.flatMap((key) => {
+    const url = body?.images?.[key];
+    return typeof url === "string" && url.length <= 1_500_000 ? [[key, url]] : [];
+  }));
   let report;
-  try { report = buildReportPdf({ caseRecord, classification, review }); }
+  try { report = buildReportPdf({ caseRecord, classification, review, images }); }
   catch (error) { return apiError("BAD_REQUEST", error instanceof Error ? error.message : "Report generation failed.", 422); }
-  await addAudit(state, `Research PDF downloaded for ${caseId}`);
+  await addAudit(state, `Research PDF downloaded for ${caseId} with ${Object.keys(images).length} pictures`);
 
   return new NextResponse(report.bytes, {
     status: 200,

@@ -1,25 +1,12 @@
 import { DataTable, PanelHeader } from "./shared";
 
-import { FAZ_INDEX_RANGE, FAZ_REFERENCE, estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
+import { band, bandColor, bandName, BANDS, compareRisk, fazText, FAZ_INDEX_RANGE, FAZ_REFERENCE, estimateAlzheimerRisk, percentText as pct, RISK_AGE_GROUPS, type AlzheimerRiskEstimate, type Level } from "../alzheimer-risk";
 
-const band = (s: number) => (s < 0.35 ? "low" : s < 0.65 ? "moderate" : "high");
-// Checked for colour-blind separation; amber is under 3:1 on white, so the band is always written out as well.
-const bandColor = { low: "#2e8b62", moderate: "#f0a30a", high: "#d9480f" } as const;
-const bandName = { low: "Low", moderate: "Moderate", high: "High" } as const;
-const BANDS = [["low", 0, 0.35], ["moderate", 0.35, 0.65], ["high", 0.65, 1]] as const;
 const bandText = {
   low: ["Vessel measurements sit inside the typical range of the demo cohort.", "Routine follow-up. No further action is suggested in this demo."],
   moderate: ["Mild reduction in the vessel-density proxy with a small central non-vessel increase.", "Suggest clinician review and a repeat scan at the next visit."],
   high: ["Reduced vessel-density proxy with central non-vessel deviation. A referral-support illustration, not a diagnosis.", "Recommend clinician review, cognitive screening correlation, and follow-up planning. Do not treat this as a standalone diagnosis."],
 } as const;
-const fazText = {
-  low: ["The measured FAZ is smaller than the published control average, which points away from the Alzheimer pattern.", "No retinal sign of concern from FAZ size. FAZ alone cannot rule Alzheimer's in or out."],
-  moderate: ["The measured FAZ is close to the published control average, so it gives little evidence either way.", "Interpret with clinical and cognitive history; repeat imaging can track change over time."],
-  high: ["The measured FAZ is larger than the published control average, a pattern reported more often in Alzheimer's disease.", "Suggest clinician review and cognitive screening correlation. An enlarged FAZ also occurs in other eye conditions; this is not a diagnosis."],
-} as const;
-
-type Level = keyof typeof bandColor;
-
 const CX = 130, CY = 126, R = 100;
 /** Point on a 270° ring that starts bottom left (0) and ends bottom right (1). */
 const at = (v: number) => { const a = Math.PI * (0.75 + 1.5 * v); return [(CX + R * Math.cos(a)).toFixed(1), (CY + R * Math.sin(a)).toFixed(1)]; };
@@ -80,8 +67,6 @@ export function RiskAssessmentCard({ score, confidence, signals, mode = "simulat
   );
 }
 
-const pct = (v: number) => `${(v * 100).toFixed(v < 0.01 ? 2 : 1)}%`;
-
 /** One card per age group with this scan's FAZ; the patient's group is highlighted so it reads without the table. */
 function AgeComparison({ age, fazZ }: { age: number; fazZ: number }) {
   const mine = estimateAlzheimerRisk(age, fazZ)?.ageGroup;
@@ -119,16 +104,15 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
     );
   }
   const { baseline, ageGroup, likelihoodRatio, risk, range } = estimate;
-  const level = band(likelihoodRatio / (1 + likelihoodRatio)); // the same FAZ evidence as the index, so both cards share one colour
+  const { level, text: comparison } = compareRisk(estimate);
   const scale = Math.max(risk, baseline) * 1.25;
-  const relative = risk / baseline;
   return (
     <section className="panel ad-risk-card" aria-label="Estimated Alzheimer risk">
       {header}
       <div className="ad-risk-body">
         <div className="score-main">
           <ScoreRing value={risk} text={pct(risk)} caption="estimated risk" level={level} ends={["0%", "100%"]} plain label={`Estimated risk of Alzheimer's disease ${pct(risk)}; average for age ${ageGroup} ${pct(baseline)}`} />
-          <strong className={`score-level ${level}`}>{relative > 1.1 ? `${relative.toFixed(1)}× the average for age ${ageGroup}` : relative < 0.9 ? `${(1 / relative).toFixed(1)}× lower than the average for age ${ageGroup}` : `About the average for age ${ageGroup}`}</strong>
+          <strong className={`score-level ${level}`}>{comparison}</strong>
         </div>
         <div>
           <div className="ad-risk-bars" role="img" aria-label={`Average for age ${ageGroup} ${pct(baseline)}; this scan ${pct(risk)}`}>

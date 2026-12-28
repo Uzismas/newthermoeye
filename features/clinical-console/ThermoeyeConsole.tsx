@@ -22,6 +22,7 @@ import { caseStage } from "./tasks";
 import { simulatedMetrics } from "./demo-data";
 import { defaultCaseReview, mergeServerCases, withTransientPreview } from "./case-state";
 import { cases, initialAuditEvents } from "./mock-data";
+import { drawReportImages, loadImage, toJpeg } from "./report-images";
 import type { AuditEvent, CaseAction, CaseActionState, CaseRecord, ReviewRecord, SessionUser, ViewId } from "./types";
 
 const viewIds: ViewId[] = [
@@ -254,6 +255,8 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
     try {
       const report = await fetchDownload(`/api/cases/${selectedCase.id}/report/download`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images: await drawReportImages(selectedCase) }),
       });
       saveBlob(report.blob, report.fileName);
       const state = await fetchJson<ConsoleStatePayload>("/api/console-state");
@@ -280,7 +283,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
 
     try {
       const imageDataUrl = selectedCase.uploadedImageUrl
-        ? await imageUrlToJpegDataUrl(selectedCase.uploadedImageUrl)
+        ? toJpeg(await loadImage(selectedCase.uploadedImageUrl), undefined, 1800)
         : undefined;
       const report = await fetchDownload("/api/insights/report/download", {
         method: "POST",
@@ -600,30 +603,6 @@ function saveBlob(blob: Blob, fileName: string) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-}
-
-async function imageUrlToJpegDataUrl(url: string) {
-  // Loaded by an image element, not fetch(): the CSP allows data: and blob: for images only.
-  const source = document.createElement("img");
-  await new Promise<void>((resolve, reject) => {
-    source.onload = () => resolve();
-    source.onerror = () => reject(new Error("The uploaded scan could not be decoded."));
-    source.src = url;
-  });
-
-  const maxDimension = 1800;
-  const sourceWidth = source.naturalWidth || 1200;
-  const sourceHeight = source.naturalHeight || 900;
-  const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(sourceWidth * scale));
-  canvas.height = Math.max(1, Math.round(sourceHeight * scale));
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("The uploaded scan could not be prepared for the PDF.");
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.88);
 }
 
 function getDownloadFileName(response: Response) {
