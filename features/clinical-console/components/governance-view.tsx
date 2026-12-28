@@ -21,11 +21,11 @@ export function GovernanceView({ auditEvents, subview = "data-overview", onSubvi
     "usage-log": "The events below are workspace activity records. They do not establish compliance certification or a tamper-proof audit archive.",
   };
   return <section className="view active" aria-labelledby="governance-title">
-    <SectionHeading eyebrow="Research data workflow" title="Data Management" note="Unavailable controls and unverified status are shown explicitly." />
+    <SectionHeading title="Data Management" note="Unavailable controls and unverified status are shown explicitly." />
     <div className="tab-strip" role="tablist" aria-label="Data management sections">{GOV_TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={subview === tab.id} className={subview === tab.id ? "active" : ""} onClick={() => onSubviewChange?.(tab.id)}>{tab.label}</button>)}</div>
     {demo ? <DemoGovernance subview={subview} /> : <>
-    <section className="panel" role="tabpanel"><PanelHeader eyebrow="Connection status" title={GOV_TABS.find((tab) => tab.id === subview)?.label ?? "Data Overview"} badge="Research only" badgeTone="warning" /><p>{details[subview] ?? details["data-overview"]}</p></section>
+    <section className="panel" role="tabpanel"><PanelHeader title={GOV_TABS.find((tab) => tab.id === subview)?.label ?? "Data Overview"} badge="Research only" badgeTone="warning" /><p>{details[subview] ?? details["data-overview"]}</p></section>
     <div className="metrics-grid">{["Dataset registry", "Consent verification", "De-identification verification", "Clinical validation"].map((label) => <article className="metric metric-blue" key={label}><span>{label}</span><strong>N/A</strong><small>Not independently verified</small></article>)}</div></>}
-    <section className="panel audit-panel"><PanelHeader eyebrow="Workspace activity" title="Recorded Events" badge={`${auditEvents.length} events`} /><ul className="audit-log">{auditEvents.map((event, i) => <li key={`${event.time}-${i}`}><strong>{event.time}</strong><span>{event.message}</span></li>)}</ul></section>
+    <section className="panel audit-panel"><PanelHeader title="Recorded Events" badge={`${auditEvents.length} events`} /><ul className="audit-log">{auditEvents.map((event, i) => <li key={`${event.time}-${i}`}><strong>{event.time}</strong><span>{event.message}</span></li>)}</ul></section>
   </section>;
 }

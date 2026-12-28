@@ -29,7 +29,7 @@ export function DemoView() {
         <span>Every number on this page is made up to show what the product could look like. It is not a result from the real model, patients, or any study, and it must not be quoted as performance.</span>
       </div>
 
-      <SectionHeading eyebrow="Preview of a future disease-screening workflow" title={<span id="demo-title">Demo Preview</span>} note="Real analyses live in Dashboard and Analysis Results. This page only illustrates the layout once a validated classifier and a larger cohort exist." />
+      <SectionHeading title={<span id="demo-title">Demo Preview</span>} note="Real analyses live in Dashboard and Analysis Results. This page only illustrates the layout once a validated classifier and a larger cohort exist." />
 
       <div className="metrics-grid">
         <article className="metric metric-blue"><span>Scans reviewed (simulated)</span><strong>{total}</strong><small>3 groups: Control / MCI / AD</small></article>
@@ -40,7 +40,7 @@ export function DemoView() {
 
       <div className="dashboard-main-grid">
         <section className="panel" aria-labelledby="demo-risk">
-          <PanelHeader eyebrow="Score distribution" title="Risk level mix" badge="Simulated" badgeTone="warning" />
+          <PanelHeader title="Risk level mix" badge="Simulated" badgeTone="warning" />
           <div className="risk-donut-wrap">
             <div className="donut-chart" role="img" aria-label={`Low ${levels[0].n}, moderate ${levels[1].n}, high ${levels[2].n}`} style={{ background: `radial-gradient(circle at center, #fff 0 54%, transparent 55%), conic-gradient(var(--green) 0 ${a}%, var(--amber) ${a}% ${b}%, var(--red) ${b}% 100%)` }}>
               <strong>{total}</strong><span>Cases</span>
@@ -52,7 +52,7 @@ export function DemoView() {
         </section>
 
         <section className="panel" aria-labelledby="demo-week">
-          <PanelHeader eyebrow="Throughput" title="Scans per day" badge="Simulated" badgeTone="warning" />
+          <PanelHeader title="Scans per day" badge="Simulated" badgeTone="warning" />
           <div className="demo-bars" role="img" aria-label="Uploaded and analysed scans per weekday">
             {weeklyScans.map(([d, up, an]) => (
               <div key={d}><i style={{ "--h": `${Math.round((up / maxScan) * 140)}px` } as CSSProperties}><b style={{ height: `${(an / up) * 100}%` }} /></i><span>{d}</span></div>
@@ -62,7 +62,7 @@ export function DemoView() {
         </section>
 
         <section className="panel" aria-labelledby="demo-sel">
-          <PanelHeader eyebrow="Selected case" title={selected.id} badge={selected.group} />
+          <PanelHeader title={selected.id} badge={selected.group} />
           <div className={`demo-gauge ${tone[riskLevel(selected.score)]}`} style={{ "--p": `${selected.score * 100}%` } as CSSProperties}>
             <strong>{selected.score.toFixed(2)}</strong><span>{riskLevel(selected.score)} score</span>
           </div>
@@ -76,7 +76,7 @@ export function DemoView() {
       </div>
 
       <section className="panel">
-        <PanelHeader eyebrow="Case queue" title="Recent simulated cases" badge={`${shown.length} shown`} />
+        <PanelHeader title="Recent simulated cases" badge={`${shown.length} shown`} />
         <div className="task-toolbar" role="group" aria-label="Filter by simulated group">
           {(["All", "Control", "MCI", "AD"] as const).map((g) => <button key={g} type="button" className={`task-filter ${filter === g ? "active" : ""}`} aria-pressed={filter === g} onClick={() => setFilter(g)}>{g}</button>)}
         </div>

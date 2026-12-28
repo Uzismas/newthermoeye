@@ -67,10 +67,10 @@ try {
 
   await sleep(600);
   await submitLogin(cdp);
-  await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
+  await waitFor(cdp, `document.body.innerText.includes("Research Operations Status")`);
 
   await cdp.eval(`window.scrollTo(0, 500)`);
-  await clickButton(cdp, "Queue new scan");
+  await clickButton(cdp, "New scan");
   await waitFor(cdp, `Boolean(document.querySelector(".logo-loading"))`);
   await waitFor(cdp, `document.body.innerText.includes("Case intake and upload") && !document.querySelector(".logo-loading")`);
   assert.equal(await cdp.eval(`window.scrollY`), 0, "a new page opens at its top");
@@ -156,8 +156,8 @@ try {
 
   // A second upload must replace the selection and keep its own measurement in the report.
   await clickButton(cdp, "Dashboard");
-  await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
-  await clickButton(cdp, "Queue new scan");
+  await waitFor(cdp, `document.body.innerText.includes("Research Operations Status")`);
+  await clickButton(cdp, "New scan");
   await waitFor(cdp, `Boolean(document.querySelector("#scan-file"))`);
   await cdp.eval(`(async () => {
     document.querySelector("[name='caseCode']").value = "TE-SMOKE-SECOND";

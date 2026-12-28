@@ -22,7 +22,7 @@ const bestEpoch = trainingCurve.reduce((m, p) => (p.val < m.val ? p : m));
 export function DemoTrainingPanel() {
   return (
     <section className="panel" aria-labelledby="demo-ai">
-      <PanelHeader eyebrow="AI training" title="Training run" badge="Simulated" badgeTone="warning" />
+      <PanelHeader title="Training run" badge="Simulated" badgeTone="warning" />
       <div className="ec-grid">
         <ChartCard wide title="Loss by epoch" takeaway={`Validation loss bottoms out at epoch ${bestEpoch.epoch}, then drifts up: the model starts to overfit.`}
           legend={<><LegendItem color={chartColor.sky} label="Train loss" /><LegendItem color={chartColor.deep} label="Validation loss" /><LegendItem color={chartColor.amber} label="Best epoch" dashed /></>}>
@@ -80,7 +80,7 @@ export function DemoGovernance({ subview }: { subview: string }) {
         <Metric label="Clinical validation" value="Pending" note="Not started — shown honestly" tone="purple" />
       </div>
       <section className="panel">
-        <PanelHeader eyebrow="Overview" title="Simulated registry view" badge="Simulated" badgeTone="warning" />
+        <PanelHeader title="Simulated registry view" badge="Simulated" badgeTone="warning" />
         {rows[subview] ?? rows["data-overview"]}
         <SimNote>Simulated numbers for layout preview only. No dataset registry or consent system is connected.</SimNote>
       </section>

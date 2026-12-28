@@ -49,7 +49,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
 
   return (
     <section className="view active" aria-labelledby="analysis-title">
-      <SectionHeading eyebrow="Research measurements" title="Analysis Result" note={`Scan ID: ${selectedCase.id}`} />
+      <SectionHeading title="Analysis Result" note={`Scan ID: ${selectedCase.id}`} />
       <div className="export-bar" role="group" aria-label="Export this analysis">
         <div>
           <strong>Export this result</strong>
@@ -64,7 +64,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
       </div>
       <div className="analysis-hero-grid">
         <section className="panel patient-overview">
-          <PanelHeader eyebrow="Selected case" title="Case Overview" badge="Research only" />
+          <PanelHeader title="Case Overview" badge="Research only" />
           <dl>
             <div><dt>Case ID</dt><dd>{selectedCase.id}</dd></div>
             <div><dt>Age / Sex</dt><dd>{selectedCase.age} / {selectedCase.sex}</dd></div>
@@ -82,7 +82,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           ]} />
         ) : simulated ? <RiskAssessmentCard score={simulated.risk} confidence={simulated.confidence} signals={rows.slice(0, 3).map((r) => ({ label: r.label.replace(" proxy", "").replace(" (research proxy)", ""), value: r.display }))} /> : (
           <section className="panel ai-assessment">
-          <PanelHeader eyebrow="Disease classification" title="Indeterminate" badge="Classifier unavailable" badgeTone="warning" />
+          <PanelHeader title="Indeterminate" badge="Classifier unavailable" badgeTone="warning" />
           <div className="assessment-copy">
             <p>{classification.finding}</p>
             <strong>Disease risk: N/A · Disease confidence: N/A</strong>
@@ -96,12 +96,12 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
         <AlzheimerRiskPercentCard estimate={estimateAlzheimerRisk(selectedCase.age, result.alzheimerFazZ)} age={selectedCase.age} fazAreaMm2={faz} fazZ={result.alzheimerFazZ} />
       ) : null}
       <section className="panel clinical-classification-panel">
-        <PanelHeader eyebrow="Acquisition review" title={getClinicalResultLabel(classification.kind)} badge={result?.analysisStatus ?? "Unavailable"} />
+        <PanelHeader title={getClinicalResultLabel(classification.kind)} badge={result?.analysisStatus ?? "Unavailable"} />
         <div className="classification-evidence">{classification.evidence.map((item) => <span key={item}>{item}</span>)}</div>
         <p>Vessel segmentation does not establish Alzheimer disease, MCI, or another diagnosis.</p>
       </section>
       <section className="panel octa-analysis">
-        <PanelHeader eyebrow="Current case" title="Image and Segmentation" badge={isSyntheticCase(selectedCase) ? "Synthetic image" : "Uploaded image"} />
+        <PanelHeader title="Image and Segmentation" badge={isSyntheticCase(selectedCase) ? "Synthetic image" : "Uploaded image"} />
         <div className="analysis-grid">
           <ScanPanel title="Source image" src={selectedCase.uploadedImageUrl} alt={`Source scan for ${selectedCase.id}`} />
           <ScanPanel title="Vessel segmentation mask" src={mask} alt={`Returned vessel segmentation mask for ${selectedCase.id}`}
@@ -116,7 +116,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
       </section>
       <div className="analysis-footer-grid">
         <section className="panel compact-panel">
-          <PanelHeader eyebrow="Traceability" title="Analysis Provenance" badge="Recorded metadata" />
+          <PanelHeader title="Analysis Provenance" badge="Recorded metadata" />
           {result?.analysisStatus !== "measured" ? <p className="prov-summary">The AI did not run on this image{result?.failureReason ? `: ${result.failureReason}` : "."}</p> : null}
           {(() => {
             const rows = analysisProvenance(selectedCase);
@@ -130,7 +130,7 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           })()}
         </section>
         <section className="panel action-stack">
-          <PanelHeader eyebrow="Actions" title="Case Actions" badge="Research workflow" />
+          <PanelHeader title="Case Actions" badge="Research workflow" />
           <button className="ghost-button wide" disabled={!onAction || actionState?.patientRecordAdded || activeAction === "add_to_patient"} type="button" onClick={() => onAction?.("add_to_patient")}>
             {actionState?.patientRecordAdded ? "Added to Patient Record" : activeAction === "add_to_patient" ? "Adding..." : "Add to Patient Record"}
           </button>

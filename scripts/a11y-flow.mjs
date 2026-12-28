@@ -78,15 +78,15 @@ try {
 
   await sleep(600);
   await submitLogin(cdp);
-  await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
+  await waitFor(cdp, `document.body.innerText.includes("Research Operations Status")`);
   await runAxe(cdp, "dashboard");
 
-  await clickButton(cdp, "Queue new scan");
+  await clickButton(cdp, "New scan");
   await waitFor(cdp, `document.body.innerText.includes("Case intake and upload")`);
   await runAxe(cdp, "case intake");
 
   await clickButton(cdp, "Dashboard");
-  await waitFor(cdp, `document.body.innerText.includes("Retinal vessel review run")`);
+  await waitFor(cdp, `document.body.innerText.includes("Research Operations Status")`);
   await clickButton(cdp, "Preview report");
   await waitFor(cdp, `document.body.innerText.includes("Research report preview")`);
   assert.equal(await cdp.eval(`[...document.querySelectorAll("button")].find((item) => item.textContent.includes("Download PDF"))?.disabled`), true, "Unavailable fixture report must remain locked");

@@ -36,7 +36,6 @@ export function TasksView({
   return (
     <section className="view active" aria-labelledby="tasks-title">
       <SectionHeading
-        eyebrow="Work queue"
         title={<span id="tasks-title">Task Manager</span>}
         note="Tasks are generated from each case's analysis status and review decision. Nothing here is a diagnosis."
       />

@@ -3,7 +3,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 // One palette for every chart: blues carry the data, amber marks errors / attention. No red-green pairs (colour-blind safe).
-export const chartColor = { deep: "#0b5d8f", sky: "#38bdf8", teal: "#0d9488", amber: "#d97706", grid: "#dfe8f1", ink: "#5a6a82" };
+export const chartColor = { deep: "#0b4a75", sky: "#7f9db4", teal: "#4a5a69", amber: "#b87503", grid: "#d4dbe2", ink: "#4a5a69" };
 
 const H = 240, PL = 40, PR = 14, PT = 16, PB = 36;
 
@@ -36,7 +36,7 @@ function LineInner({ cls = "", wide, series, xLabels, lo, hi, yTicks, fmt = (v) 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className={`ec-svg ${cls}`}>
       <defs>{series.filter((s) => s.area).map((s) => (
-        <linearGradient id={`${id}-${s.name}`} key={s.name} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity="0.28" /><stop offset="100%" stopColor={s.color} stopOpacity="0" /></linearGradient>
+        <linearGradient id={`${id}-${s.name}`} key={s.name} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity="0.1" /><stop offset="100%" stopColor={s.color} stopOpacity="0.1" /></linearGradient>
       ))}</defs>
       {yTicks.map((t) => (
         <g key={t}><line x1={PL} x2={W - PR} y1={y(t)} y2={y(t)} stroke={chartColor.grid} /><text x={PL - 6} y={y(t) + 4} textAnchor="end" className="ec-tick">{fmt(t)}</text></g>
@@ -80,7 +80,7 @@ function SquareFrame({ id, children, xTitle, yTitle, label }: { id: string; chil
           <text x={px(t)} y={AX.t + AX.s + 15} textAnchor="middle" className="ec-tick">{t === 0 ? "0" : t === 1 ? "1" : t.toFixed(2).replace(/0$/, "")}</text>
         </g>
       ))}
-      <path d={`M${px(0)},${py(0)} L${px(1)},${py(1)}`} stroke="#9fb0c3" strokeDasharray="4 4" fill="none" />
+      <path d={`M${px(0)},${py(0)} L${px(1)},${py(1)}`} stroke="#aab6c1" strokeDasharray="4 4" fill="none" />
       <text x={AX.l + AX.s / 2} y={242} textAnchor="middle" className="ec-axis">{xTitle}</text>
       <text transform={`translate(11 ${AX.t + AX.s / 2}) rotate(-90)`} textAnchor="middle" className="ec-axis">{yTitle}</text>
       {children}
@@ -95,7 +95,7 @@ export function RocChart({ points, auc, op }: { points: { fpr: number; tpr: numb
   const d = points.map((p, i) => `${i ? "L" : "M"}${px(p.fpr).toFixed(1)},${py(p.tpr).toFixed(1)}`).join(" ");
   return (
     <SquareFrame id={`roc-${id}`} xTitle="False positive rate" yTitle="True positive rate" label={`ROC curve, AUC ${auc.toFixed(2)}`}>
-      <defs><linearGradient id={`${id}-f`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={chartColor.deep} stopOpacity="0.22" /><stop offset="100%" stopColor={chartColor.deep} stopOpacity="0.02" /></linearGradient></defs>
+      <defs><linearGradient id={`${id}-f`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={chartColor.deep} stopOpacity="0.1" /><stop offset="100%" stopColor={chartColor.deep} stopOpacity="0.1" /></linearGradient></defs>
       <path d={`${d} L${px(1)},${py(0)} L${px(0)},${py(0)} Z`} fill={`url(#${id}-f)`} />
       <path d={d} fill="none" stroke={chartColor.deep} strokeWidth="2.6" strokeLinejoin="round" />
       <circle cx={px(op.fpr)} cy={py(op.tpr)} r="5" fill={chartColor.amber} stroke="#fff" strokeWidth="2" />
@@ -109,7 +109,7 @@ export function ConfusionMatrix({ tp, fn, fp, tn, labels = ["MCI / AD", "Control
   const rowPos = tp + fn, rowNeg = fp + tn;
   const cell = (n: number, rowTotal: number, good: boolean) => {
     const share = n / rowTotal;
-    const style = (good ? { background: `rgba(11, 93, 143, ${0.12 + share * 0.78})`, color: share > 0.45 ? "#fff" : "#0b3c5d" } : { background: `rgba(217, 119, 6, ${0.1 + share * 0.5})`, color: "#6b3a00" }) as CSSProperties;
+    const style = (good ? { background: `rgba(11, 74, 117, ${0.12 + share * 0.78})`, color: share > 0.45 ? "#fff" : "#1c2b39" } : { background: `rgba(184, 117, 3, ${0.1 + share * 0.5})`, color: "#6b3a00" }) as CSSProperties;
     return <div className="cm-cell" style={style}><strong>{n.toLocaleString("en-US")}</strong><span>{Math.round(share * 100)}% of row</span></div>;
   };
   return (

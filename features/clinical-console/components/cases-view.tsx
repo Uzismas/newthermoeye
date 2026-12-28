@@ -62,14 +62,13 @@ export function CasesView({
     <section className="view active" aria-labelledby="cases-title">
       {isAnalyzing && progress ? <AnalysisLoading key={progress.current} {...progress} /> : null}
       <SectionHeading
-        eyebrow="Ingestion"
         title="Case intake and upload"
         note="Research workflow. Upload de-identified scans only; automatic de-identification is not implemented."
       />
 
       <div className="two-column">
         <section className="panel upload-panel" aria-labelledby="upload-title">
-          <PanelHeader eyebrow="New scan" title="Secure upload" badge="Research" badgeTone="secure" />
+          <PanelHeader title="Secure upload" badge="Research" badgeTone="secure" />
           <AiStatusPill status={aiStatus} />
 
           <label
@@ -243,7 +242,7 @@ export function CasesView({
         </section>
 
         <section className="panel" aria-labelledby="checks-title">
-          <PanelHeader eyebrow="Pre-analysis gates" title="Required checks" badge="MVP rules" />
+          <PanelHeader title="Required checks" badge="MVP rules" />
           <div className="checklist">
             <CheckItem tone="hold" title="Metadata" text="Remove identifiers before upload; no automatic de-identification claim" />
             <CheckItem tone="hold" title="Purpose" text="Research measurements only" />
