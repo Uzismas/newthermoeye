@@ -36,7 +36,8 @@ export function TasksView({
   return (
     <section className="view active" aria-labelledby="tasks-title">
       <SectionHeading
-        title={<span id="tasks-title">Task Manager</span>}
+        id="tasks-title"
+        title="Task Manager"
         note="Tasks are generated from each case's analysis status and review decision. Nothing here is a diagnosis."
       />
 
@@ -50,7 +51,7 @@ export function TasksView({
             onClick={() => setFilter(item.id)}
           >
             {item.label}
-            <span className="task-count">{counts[item.id]}</span>
+            <span>{counts[item.id]}</span>
           </button>
         ))}
       </div>
@@ -67,11 +68,12 @@ export function TasksView({
       ) : (
         <ol className="task-list">
           {shown.map((task) => (
-            <li className={`task-item task-${task.kind}`} key={`${task.caseId}-${task.kind}`}>
-              <span className={`task-kind task-kind-${task.kind}`}>{kindLabel[task.kind]}</span>
+            <li className="task-item" key={`${task.caseId}-${task.kind}`}>
+              <span className="task-kind">{kindLabel[task.kind]}</span>
               <div className="task-body">
                 <strong>{task.title}</strong>
-                <span>{task.caseId} · {task.detail}</span>
+                <span>{task.caseId}</span>
+                <span>{task.detail}</span>
               </div>
               <button className="ghost-button compact-action" type="button" onClick={() => onOpen(task.caseId, task.target)}>
                 Open case

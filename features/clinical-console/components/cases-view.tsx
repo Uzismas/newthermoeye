@@ -7,7 +7,7 @@ import { detectImageMime, mimeMatches, MAX_IMAGE_BYTES, NON_OCT_FILENAME } from 
 import type { CaseRecord, VisionResult } from "../types";
 import { AiStatusPill, type AiStatus } from "./ai-status";
 import { AnalysisLoading } from "./analysis-loading";
-import { PanelHeader, SectionHeading } from "./shared";
+import { FactList, PanelHeader, SectionHeading } from "./shared";
 
 export function CasesView({
   aiStatus,
@@ -52,7 +52,7 @@ export function CasesView({
         failed.push(`${file.name}: ${error instanceof Error ? error.message : "could not be processed"}`);
       }
     }
-    const rejected = failed.length ? ` ${failed.length} rejected: ${failed.join(" · ")}` : "";
+    const rejected = failed.length ? ` ${failed.length} rejected: ${failed.join("; ")}` : "";
     // The case list replaces this form, so the reasons must travel with the summary.
     if (measured + blocked > 0) onBatchDone(`${files.length} images processed: ${measured} measured, ${blocked} blocked by the quality gate.${rejected}`);
     else setLocalError(rejected.trim());
@@ -62,13 +62,14 @@ export function CasesView({
     <section className="view active" aria-labelledby="cases-title">
       {isAnalyzing && progress ? <AnalysisLoading key={progress.current} {...progress} /> : null}
       <SectionHeading
+        id="cases-title"
         title="Case intake and upload"
         note="Research workflow. Upload de-identified scans only; automatic de-identification is not implemented."
       />
 
       <div className="two-column">
-        <section className="panel upload-panel" aria-labelledby="upload-title">
-          <PanelHeader title="Secure upload" badge="Research" badgeTone="secure" />
+        <section className="panel upload-panel">
+          <PanelHeader title="Scan and case details" />
           <AiStatusPill status={aiStatus} />
 
           <label
@@ -90,20 +91,10 @@ export function CasesView({
               accept="image/jpeg,image/png,image/webp,image/tiff,.jpg,.jpeg,.png,.webp,.tif,.tiff"
               onChange={(event) => onFilesPicked(event.target.files)}
             />
-            <span className="drop-mark" aria-hidden="true" />
             <strong>{uploadLabel}</strong>
-            <small>En-face OCTA scan of the macula, any resolution up to 16 megapixels. OCT cross-sections (B-scans) and fundus photos are not supported. Export DICOM to one of these formats first.</small>
-            <span className="upload-format-list" aria-label="Supported image formats">
-              <span>JPG</span>
-              <span>PNG</span>
-              <span>WebP</span>
-              <span>TIFF</span>
-              <span className="upload-format-limit">Max 4 MB</span>
-            </span>
+            <small>En-face OCTA scan of the macula. JPG, PNG, WebP or TIFF, up to 4 MB and 16 megapixels. OCT cross-sections (B-scans) and fundus photos are not supported. Export DICOM to one of these formats first.</small>
             <span className="file-picker-button">Choose scan image(s)</span>
-            <span className={uploadLabel.endsWith(" selected") ? "upload-state ready" : "upload-state"}>
-              {uploadLabel.endsWith(" selected") ? "Ready to analyze" : "No file selected yet"}
-            </span>
+            <small>{uploadLabel.endsWith(" selected") ? "Ready to analyze" : "No file selected yet"}</small>
           </label>
 
           <div className="form-grid">
@@ -241,14 +232,14 @@ export function CasesView({
           </button>
         </section>
 
-        <section className="panel" aria-labelledby="checks-title">
-          <PanelHeader title="Required checks" badge="MVP rules" />
-          <div className="checklist">
-            <CheckItem tone="hold" title="Metadata" text="Remove identifiers before upload; no automatic de-identification claim" />
-            <CheckItem tone="hold" title="Purpose" text="Research measurements only" />
-            <CheckItem tone="hold" title="Image quality" text="Evaluated by the local backend after decoding" />
-            <CheckItem tone="hold" title="Model release gate" text="Research model with measured scores in Model Performance; not clinically validated" />
-          </div>
+        <section className="panel">
+          <PanelHeader title="Before you upload" />
+          <FactList rows={[
+            ["Metadata", "Remove names and other identifiers first. The site does not do this for you."],
+            ["Purpose", "Research measurements only."],
+            ["Image quality", "Checked by the AI service when the file is read."],
+            ["Model", "Research model with measured scores in Model Performance. Not clinically validated."],
+          ]} />
         </section>
       </div>
     </section>
@@ -289,13 +280,4 @@ async function analyzeImage(file: File, scanMm: string) {
     throw new Error(`This is not an OCTA image. Please upload a real en-face OCTA scan. (${body.analysis.modalityGateReason ?? body.analysis.failureReason ?? "Image check failed"})`);
   }
   return { metrics: metricsFromAnalysis(normalizeAnalysis(body.analysis)), analysisReceipt: body.analysisReceipt };
-}
-
-function CheckItem({ tone, title, text }: { tone: "pass" | "hold"; title: string; text: string }) {
-  return (
-    <div className={`check-item ${tone}`}>
-      <strong>{title}</strong>
-      <span>{text}</span>
-    </div>
-  );
 }

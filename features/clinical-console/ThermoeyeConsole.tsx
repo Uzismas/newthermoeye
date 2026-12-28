@@ -16,6 +16,7 @@ import { LoginGate } from "./components/login-gate";
 import { LogoLoading } from "./components/logo-loading";
 import { PerformanceView } from "./components/performance-view";
 import { ReportView } from "./components/report-view";
+import { DataTable, FactList, PanelHeader, SectionHeading } from "./components/shared";
 import { formatPercent, normalizeCaseRecord } from "./clinical-analysis";
 import { caseStage } from "./tasks";
 import { simulatedMetrics } from "./demo-data";
@@ -41,6 +42,8 @@ const viewSet = new Set<string>(viewIds);
 
 const DEMO_KEY = "eyezheimer-demo";
 const subscribeDemo = (notify: () => void) => { window.addEventListener(DEMO_KEY, notify); return () => window.removeEventListener(DEMO_KEY, notify); };
+
+const EMPTY_UPLOAD = "Drop OCTA scan or choose file";
 
 const viewTitles: Record<ViewId, string> = {
   dashboard: "Dashboard",
@@ -73,7 +76,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
   const demo = useSyncExternalStore(subscribeDemo, () => localStorage.getItem(DEMO_KEY) !== "off", () => true);
   const toggleDemo = () => { localStorage.setItem(DEMO_KEY, demo ? "off" : "on"); window.dispatchEvent(new Event(DEMO_KEY)); };
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>(initialAuditEvents);
-  const [uploadLabel, setUploadLabel] = useState("Drop OCTA scan or choose file");
+  const [uploadLabel, setUploadLabel] = useState(EMPTY_UPLOAD);
   const [reviewState, setReviewState] = useState<Record<string, ReviewRecord>>({});
   const [loginError, setLoginError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -358,7 +361,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
       setCaseRecords((current) => [savedCase, ...current.filter((item) => item.id !== savedCase.id)]);
       setSelectedCaseId(savedCase.id);
       setReviewState((current) => ({ ...current, [savedCase.id]: defaultCaseReview(savedCase, sessionUser?.name) }));
-      setUploadLabel(result.label);
+      setUploadLabel(EMPTY_UPLOAD);
       setAuditEvents(result.auditEvents);
       setActionNotice(`${result.label}.`);
       if (!options?.stay) navigate("analysis");
@@ -388,7 +391,7 @@ export function ThermoeyeConsole({ initialView = "dashboard" }: { initialView?: 
       <Sidebar
         aiStatus={aiStatus}
         activeView={activeView}
-        onNavigate={navigate}
+        onNavigate={(view) => { setActionNotice(""); navigate(view); }}
         activeSubview={activeView === "performance" ? performanceSubview : activeView === "governance" ? governanceSubview : undefined}
         onSubviewClick={(sub) => {
           if (activeView === "performance") setPerformanceSubview(sub);
@@ -515,18 +518,11 @@ function getViewFromPathname(pathname: string): ViewId | null {
 function PatientsView({ cases, onCaseSelect, demo = false }: { cases: CaseRecord[]; onCaseSelect: (caseId: string) => void; demo?: boolean }) {
   return (
     <section className="view active" aria-labelledby="patients-title">
-      <div className="section-heading">
-        <div>
-          <h1 id="patients-title">Patients</h1>
-        </div>
-        <p className="section-note">One card per case in this workspace. De-identification is not verified.</p>
-      </div>
+      <SectionHeading id="patients-title" title="Patients" note="One row per case in this workspace. De-identification is not verified." />
 
-      <div className="panel table-scroll">
-        <table className="data-table">
-          <caption className="visually-hidden">Cases in this workspace</caption>
-          <thead><tr><th scope="col">Patient</th><th scope="col">Age</th><th scope="col">Sex</th><th scope="col">Scan</th><th scope="col">Result</th><th scope="col"><span className="visually-hidden">Open</span></th></tr></thead>
-          <tbody>{cases.map((caseRecord) => {
+      <div className="panel">
+        <DataTable caption="Cases in this workspace" head={["Patient", "Age", "Sex", "Scan", "Result", <span className="visually-hidden" key="open">Open</span>]}>
+          {cases.map((caseRecord) => {
             const stage = caseStage(caseRecord), density = caseRecord.analysisMetrics?.vesselDensity;
             return (
               <tr key={caseRecord.id}>
@@ -540,8 +536,8 @@ function PatientsView({ cases, onCaseSelect, demo = false }: { cases: CaseRecord
                 <td><button className="link-button" type="button" onClick={() => onCaseSelect(caseRecord.id)} aria-label={`Open analysis of ${caseRecord.id}`}>Open analysis</button></td>
               </tr>
             );
-          })}</tbody>
-        </table>
+          })}
+        </DataTable>
       </div>
     </section>
   );
@@ -658,38 +654,21 @@ function getErrorMessage(error: unknown) {
 function SettingsView() {
   return (
     <section className="view active" aria-labelledby="settings-title">
-      <div className="section-heading">
-        <div>
-          <h1 id="settings-title">Settings</h1>
-        </div>
-        <p className="section-note">Research prototype settings and case storage.</p>
-      </div>
+      <SectionHeading id="settings-title" title="Settings" note="Research prototype settings and case storage." />
 
-      <div className="settings-grid">
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <h2>Case storage</h2>
-            </div>
-          </div>
-          <div className="settings-list">
-            <span><strong>Retention</strong><em>Until deleted when shared storage is connected; otherwise until the server restarts</em></span>
-          </div>
-        </section>
+      <section className="panel">
+        <PanelHeader title="Case storage" />
+        <FactList rows={[["Retention", "Until deleted when shared storage is connected; otherwise until the server restarts"]]} />
+      </section>
 
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <h2>Research measurements</h2>
-            </div>
-          </div>
-          <div className="settings-list">
-            <span><strong>Disease classification</strong><em>Unavailable; indeterminate</em></span>
-            <span><strong>Measurements</strong><em>Vessel segmentation and research proxies</em></span>
-            <span><strong>Review approval</strong><em>Required for research report release</em></span>
-          </div>
-        </section>
-      </div>
+      <section className="panel">
+        <PanelHeader title="Research measurements" />
+        <FactList rows={[
+          ["Disease classification", "Unavailable; indeterminate"],
+          ["Measurements", "Vessel segmentation and research proxies"],
+          ["Review approval", "Required for research report release"],
+        ]} />
+      </section>
     </section>
   );
 }

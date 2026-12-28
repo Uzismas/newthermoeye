@@ -1,9 +1,9 @@
-import { PanelHeader } from "./shared";
+import { DataTable, PanelHeader } from "./shared";
 
 import { FAZ_REFERENCE, estimateAlzheimerRisk, RISK_AGE_GROUPS, type AlzheimerRiskEstimate } from "../alzheimer-risk";
 
 const band = (s: number) => (s < 0.35 ? "low" : s < 0.65 ? "moderate" : "high");
-const bandColor = { low: "#5f7f98", moderate: "#0b4a75", high: "#a86a00" } as const;
+const bandColor = { low: "#5f7f98", moderate: "#0b4a75", high: "#b87503" } as const;
 const bandName = { low: "Low", moderate: "Moderate", high: "High" } as const;
 const BANDS = [["low", 0, 0.35], ["moderate", 0.35, 0.65], ["high", 0.65, 1]] as const;
 const bandText = {
@@ -29,7 +29,7 @@ export function RiskAssessmentCard({ score, confidence, signals, mode = "simulat
   return (
     <section className="panel ai-assessment ra-card" aria-label="AI risk assessment">
       {lit ? <PanelHeader title="Alzheimer Risk Index" badge="Research, not a diagnosis" />
-        : <PanelHeader title="AI Risk Assessment" badge="Simulated" badgeTone="warning" />}
+        : <PanelHeader title="AI Risk Assessment" badge="Simulated" warning />}
       <div className="range">
         <p><strong>{score.toFixed(2)}</strong> {lit ? "Alzheimer FAZ index" : "Simulated Alzheimer risk"}, {bandName[level].toLowerCase()} band</p>
         <div className="range-bar" role="img" aria-label={`${lit ? "Alzheimer FAZ index" : "Simulated risk score"} ${score.toFixed(2)}, ${bandName[level]} band`}>
@@ -43,15 +43,14 @@ export function RiskAssessmentCard({ score, confidence, signals, mode = "simulat
       <ul className="ra-signals" aria-label="Key image signals">
         {signals.map((x) => <li key={x.label}><span>{x.label}</span><strong>{x.value}</strong></li>)}
       </ul>
-      <p className="ra-finding">{finding}</p>
-      <div className="ra-reco"><div><h3>Recommendation</h3><p>{recommendation}</p></div></div>
+      <h3>Reading</h3>
+      <p>{finding}</p>
+      <h3>Recommendation</h3>
+      <p>{recommendation}</p>
       {lit ? (
         <p className="ra-sim-note">Computed from this scan&apos;s measured FAZ area against published averages: healthy eyes {FAZ_REFERENCE.label} (Samara et al., Retina 2015), Alzheimer shift 0.33 SD (meta-analysis of 36 studies, Mathew et al. 2025; p = 0.06, so not statistically significant). 0.50 means no evidence either way. Not a validated classifier; accuracy has not been measured.</p>
       ) : <>
-        <div className="ra-conf">
-          <div><span>Confidence</span><strong>{conf}%</strong></div>
-          <div className="ra-bar" role="img" aria-label={`Confidence ${conf} percent`}><i style={{ width: `${conf}%` }} /></div>
-        </div>
+        <p>Confidence {conf}%</p>
         <p className="ra-sim-note">Simulated demo output. Not produced by the model; not a diagnosis.</p>
       </>}
     </section>
@@ -72,15 +71,13 @@ function AgeComparison({ age, fazZ }: { age: number; fazZ: number }) {
     <div className="ad-age">
       <h3>By age group</h3>
       {mine ? null : <p>Age {age} is under 60. No published baseline exists, so no group is marked.</p>}
-      <table className="data-table">
-        <caption className="visually-hidden">Estimated Alzheimer risk by age group with this scan&apos;s FAZ</caption>
-        <thead><tr><th scope="col">Age</th><th scope="col">With this scan&apos;s FAZ</th><th scope="col">Average person</th><th scope="col">Normal FAZ</th></tr></thead>
-        <tbody>{groups.map((g) => (
+      <DataTable caption="Estimated Alzheimer risk by age group with this scan's FAZ" head={["Age", "With this scan's FAZ", "Average person", "Normal FAZ"]}>
+        {groups.map((g) => (
           <tr key={g.label} className={g.label === mine ? "mine" : undefined} aria-current={g.label === mine ? "true" : undefined}>
             <th scope="row">{g.label}{g.label === mine ? " (this patient)" : ""}</th><td>{pct(g.scan)}</td><td>{pct(g.prevalence)}</td><td>{pct(g.normal)}</td>
           </tr>
-        ))}</tbody>
-      </table>
+        ))}
+      </DataTable>
       <p className="ad-age-note">Average person: everyone of that age. Normal FAZ: someone whose FAZ equals the published healthy average ({FAZ_REFERENCE.mean} mm²).</p>
     </div>
   );
@@ -93,7 +90,7 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
     return (
       <section className="panel ad-risk-card" aria-label="Estimated Alzheimer risk">
         {header}
-        <p className="ra-finding">Age {age} is under 60. Published age baselines start at 60, so a risk percentage is not computed for this case.</p>
+        <p>Age {age} is under 60. Published age baselines start at 60, so a risk percentage is not computed for this case.</p>
         <AgeComparison age={age} fazZ={fazZ} />
       </section>
     );
@@ -131,10 +128,10 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
 export type MetricRow ={ label: string; display: string; value: number | null; watch?: boolean };
 
 /** Metric rows: label, value, and a bar so the magnitude reads at a glance. Bars are decoration; the value is the text. */
-export function MetricRows({ rows, badge, simulated }: { rows: MetricRow[]; badge: string; simulated: boolean }) {
+export function MetricRows({ rows, simulated }: { rows: MetricRow[]; simulated: boolean }) {
   return (
     <section className="panel key-metrics rm-card">
-      <PanelHeader title="Research Metrics" badge={badge} badgeTone={simulated ? "warning" : undefined} />
+      <PanelHeader title="Research Metrics" badge={simulated ? "Simulated" : undefined} warning />
       <ul className="rm-list">
         {rows.map((row) => (
           <li key={row.label}>

@@ -1,10 +1,10 @@
 import { formatPercent, getCaseClassification, getClinicalResultLabel } from "../clinical-analysis";
-import { isSyntheticCase } from "../analysis-presentation";
+import { engineLabel, isSyntheticCase } from "../analysis-presentation";
 import { demoCases, demoOps, type DemoCase } from "../demo-data";
 import { buildTasks, caseStage, pct, reviewFor } from "../tasks";
 import type { CaseRecord, ReviewDecision, ReviewRecord, ViewId } from "../types";
 import { ChartCard, HBars, LegendItem, StackedBars, chartColor } from "./demo-charts";
-import { PanelHeader, SectionHeading } from "./shared";
+import { DataTable, FactList, PanelHeader, SectionHeading, SummaryStrip } from "./shared";
 
 export function DashboardView({
   cases,
@@ -53,33 +53,23 @@ export function DashboardView({
   const simulatedRows = demo && need > 0 ? demoCases.slice(-need).reverse() : [];
 
   const metrics = [
-    { label: "Cases in workspace", value: String(total), caption: demo ? "Simulated workspace totals" : `${synthetic} synthetic reference cases` },
-    { label: "Measured cases", value: String(measuredCases.length), caption: "Vessel segmentation completed" },
-    { label: "Mean vessel density", value: meanDensity == null ? "N/A" : formatPercent(meanDensity), caption: "Across measured cases" },
-    { label: "Quality pass rate", value: evaluated ? `${pct(measuredCases.length, evaluated)}%` : "N/A", caption: `${blocked} of ${evaluated} blocked` },
-    { label: "Reviews waiting", value: String(waitingReview), caption: "Measured, no decision yet" },
+    { label: "Cases in workspace", value: String(total), note: demo ? "Simulated workspace totals" : `${synthetic} synthetic reference cases` },
+    { label: "Measured cases", value: String(measuredCases.length), note: "Vessel segmentation completed" },
+    { label: "Mean vessel density", value: meanDensity == null ? "N/A" : formatPercent(meanDensity), note: "Across measured cases" },
+    { label: "Quality pass rate", value: evaluated ? `${pct(measuredCases.length, evaluated)}%` : "N/A", note: `${blocked} of ${evaluated} blocked` },
+    { label: "Reviews waiting", value: String(waitingReview), note: "Measured, no decision yet" },
   ];
 
   return (
     <section className="view active" aria-labelledby="dashboard-title">
       <SectionHeading
-        title={<span id="dashboard-title">Dashboard</span>}
+        id="dashboard-title"
+        title="Dashboard"
         note="Vessel-segmentation research view. Disease classification is not available; every report needs a reviewer decision."
-        actions={<>
-          <button className="ghost-button" type="button" onClick={() => onNavigate("tasks")}>Open Task Manager</button>
-          <button className="primary-button" type="button" onClick={() => onNavigate("cases")}>New scan</button>
-        </>}
+        actions={<button className="ghost-button" type="button" onClick={() => onNavigate("tasks")}>Open Task Manager</button>}
       />
 
-      <dl className="summary-strip" aria-label="Workspace summary">
-        {metrics.map((metric) => (
-          <div key={metric.label}>
-            <dt>{metric.label}</dt>
-            <dd>{metric.value}</dd>
-            <small>{metric.caption}</small>
-          </div>
-        ))}
-      </dl>
+      <SummaryStrip label="Workspace summary" items={metrics} />
 
       <StatusDashboard
         total={total}
@@ -94,16 +84,16 @@ export function DashboardView({
         demo={demo}
       />
 
-      <section className="panel queue-panel" aria-labelledby="queue-title">
+      <section className="panel">
         <PanelHeader title="Recent Analyses" badge={`${recent.length + simulatedRows.length} of ${total}`} />
         <CaseTable cases={recent} simulated={simulatedRows} selectedCaseId={selectedCase.id} onCaseSelect={onCaseSelect} />
-        <div className="panel-link-row">
+        <div className="actions-row">
           <button className="ghost-button" type="button" onClick={() => onNavigate("analysis")}>Go to Analysis Results</button>
           <button className="ghost-button" type="button" onClick={() => onNavigate("patients")}>View all {total} cases</button>
         </div>
       </section>
 
-        <ActiveCasePanel
+      <ActiveCasePanel
             selectedCase={selectedCase}
             selectedReview={selectedReview}
             reviewer={reviewer}
@@ -157,16 +147,16 @@ function StatusDashboard({
     .filter((row) => row.n > 0);
   const blockRate = (row: { measured: number; blocked: number }) => row.blocked / Math.max(row.measured + row.blocked, 1);
   const mostBlocked = eyes.reduce((worst, row) => blockRate(row) > blockRate(worst) ? row : worst, { eye: "", measured: 0, blocked: 0 });
-  const queue: Array<[string, number, string]> = [
-    ["Quality passed", pct(measured, measured + blocked), "good"],
-    ["Review pending", pct(waitingReview, Math.max(measured, 1)), "warn"],
-    ["Reports approved", pct(approved, Math.max(measured, 1)), "good"],
-    ["Rescan requested", pct(rescans, Math.max(total, 1)), "risk"],
+  const queue: Array<[string, number]> = [
+    ["Quality passed", pct(measured, measured + blocked)],
+    ["Review pending", pct(waitingReview, Math.max(measured, 1))],
+    ["Reports approved", pct(approved, Math.max(measured, 1))],
+    ["Rescan requested", pct(rescans, Math.max(total, 1))],
   ];
 
   return (
-    <section className="panel status-dashboard" aria-labelledby="status-dashboard-title">
-      <PanelHeader title="Research Operations Status" badge={demo ? "Simulated" : "Live data"} badgeTone={demo ? "warning" : "secure"} />
+    <section className="panel">
+      <PanelHeader title="Research Operations Status" badge={demo ? "Simulated" : undefined} warning />
       <div className="ec-grid">
         <ChartCard title="Case pipeline" takeaway={`${pct(measured, Math.max(total, 1))}% of cases reach a measured result.`}>
           <HBars label="Case pipeline" rows={pipeline} max={Math.max(total, 1)} />
@@ -179,8 +169,8 @@ function StatusDashboard({
             { n: Math.max(0, r.n - r.measured - r.blocked), color: "#b9c3cc", title: "Not evaluated" },
           ] }))} />
         </ChartCard>
-        <ChartCard title="Queue status" takeaway="Share of cases at each gate. Amber needs attention.">
-          <HBars label="Current queue status" unit="%" max={100} rows={queue.map(([name, v, tone]) => [name, v, tone === "good" ? undefined : "warn"] as const)} />
+        <ChartCard title="Queue status" takeaway="Share of cases at each gate.">
+          <HBars label="Current queue status" unit="%" max={100} rows={queue} />
         </ChartCard>
       </div>
       {notEvaluated > 0 && !demo ? (
@@ -204,19 +194,9 @@ function CaseTable({
   onCaseSelect: (caseId: string) => void;
 }) {
   return (
-    <table className="case-table">
-      <caption className="visually-hidden">Recent Eyezheimer cases</caption>
-      <thead>
-          <tr className="case-row table-head">
-          <th scope="col">Case ID</th>
-          <th scope="col">Vessel Density</th>
-          <th scope="col">Quality</th>
-          <th scope="col">Status</th>
-        </tr>
-      </thead>
-      <tbody>
+    <DataTable caption="Recent Eyezheimer cases" head={["Case ID", "Vessel density", "Quality", "Status"]}>
         {cases.map((caseRecord) => (
-          <tr className={`case-row ${selectedCaseId === caseRecord.id ? "active" : ""}`} key={caseRecord.id}>
+          <tr className={selectedCaseId === caseRecord.id ? "mine" : undefined} key={caseRecord.id}>
             <td>
               <button
                 className="case-select-button"
@@ -231,28 +211,19 @@ function CaseTable({
               </button>
             </td>
             <td>{caseRecord.analysisMetrics?.vesselDensity != null ? formatPercent(caseRecord.analysisMetrics.vesselDensity) : "N/A"}</td>
-            <td>
-              <span className={`status-pill ${caseRecord.analysisMetrics?.visionResult?.analysisStatus === "measured" ? "" : "pending"}`}>
-                {caseRecord.qualityLabel ?? (caseRecord.analysisMetrics?.visionResult?.analysisStatus === "measured" ? "Pass" : "Blocked")}
-              </span>
-            </td>
-            <td>
-              <span className={`status-pill ${caseRecord.status === "Report ready" ? "" : "pending"}`}>
-                {caseRecord.status}
-              </span>
-            </td>
+            <td>{caseRecord.qualityLabel}</td>
+            <td>{caseRecord.status}</td>
           </tr>
         ))}
         {simulated.map((c) => (
-          <tr className="case-row" key={c.id}>
+          <tr key={c.id}>
             <td><strong>{c.id}</strong><small>Simulated, OCTA {c.eye}</small></td>
             <td>{c.vesselDensity}%</td>
-            <td><span className="status-pill">Passed {Math.round(c.confidence * 100)}%</span></td>
-            <td><span className={`status-pill ${c.status === "Report ready" ? "" : "pending"}`}>{c.status}</span></td>
+            <td>Passed {Math.round(c.confidence * 100)}%</td>
+            <td>{c.status}</td>
           </tr>
         ))}
-      </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -274,24 +245,21 @@ function ActiveCasePanel({
   const classification = getCaseClassification(selectedCase);
 
   return (
-    <section className="panel active-case" aria-labelledby="active-case-title">
-      <PanelHeader title="Selected Case Review" badge="Research only" />
+    <section className="panel">
+      <PanelHeader title="Selected Case Review" />
 
-      <div className={`case-alert ${selectedCase.riskLevel}`}>
-        <strong>
-          {classification.kind === "quality_blocked" ? "Acquisition blocked" : getClinicalResultLabel(classification.kind)}
-        </strong>
-        <span>{classification.finding}</span>
-      </div>
+      <p className={classification.kind === "quality_blocked" ? "case-alert" : undefined}>
+        <strong>{classification.kind === "quality_blocked" ? "Acquisition blocked" : getClinicalResultLabel(classification.kind)}.</strong> {classification.finding}
+      </p>
 
-      <dl className="fact-list">
-        <div><dt>Case code</dt><dd>{selectedCase.id}</dd></div>
-        <div><dt>Patient context</dt><dd>{selectedCase.context}</dd></div>
-        <div><dt>Vessel density</dt><dd>{selectedCase.analysisMetrics?.vesselDensity != null ? formatPercent(selectedCase.analysisMetrics.vesselDensity) : "N/A"}</dd></div>
-        <div><dt>Measurement engine</dt><dd>{selectedCase.analysisMetrics?.visionResult?.engine ?? (isSyntheticCase(selectedCase) ? "Synthetic fixture" : "Unavailable")}</dd></div>
-        <div><dt>Decision</dt><dd>{selectedReview.decision}</dd></div>
-        <div><dt>Follow-up</dt><dd>{selectedReview.followUpWindow}</dd></div>
-      </dl>
+      <FactList rows={[
+        ["Case code", selectedCase.id],
+        ["Patient context", selectedCase.context],
+        ["Vessel density", selectedCase.analysisMetrics?.vesselDensity != null ? formatPercent(selectedCase.analysisMetrics.vesselDensity) : "N/A"],
+        ["Measured by", engineLabel(selectedCase)],
+        ["Decision", selectedReview.decision],
+        ["Follow-up", selectedReview.followUpWindow],
+      ]} />
 
       <DoctorReviewPanel
         currentReview={selectedReview}
@@ -303,7 +271,7 @@ function ActiveCasePanel({
         <button className="ghost-button" type="button" onClick={onPreviewReport}>
           Preview report
         </button>
-        <button className="text-button" type="button" onClick={onOpenAnalysis}>
+        <button className="ghost-button" type="button" onClick={onOpenAnalysis}>
           Open analysis
         </button>
       </div>
@@ -339,9 +307,7 @@ function DoctorReviewPanel({
       }}
     >
       <div className="review-form-header">
-        <div>
-          <h3>Clinical decision record</h3>
-        </div>
+        <h3>Clinical decision record</h3>
         <span className="badge">{currentReview.updatedAt}</span>
       </div>
 
@@ -376,7 +342,7 @@ function DoctorReviewPanel({
         />
       </label>
 
-      <button className="primary-button wide" type="submit">
+      <button className="primary-button" type="submit">
         Save review decision
       </button>
     </form>

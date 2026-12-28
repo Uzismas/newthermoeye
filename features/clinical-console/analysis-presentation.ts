@@ -9,6 +9,14 @@ export function hasUsableMeasurements(caseRecord: CaseRecord) {
   return result?.analysisStatus === "measured";
 }
 
+/** The engine in plain words; the provenance list keeps the recorded id. */
+export function engineLabel(caseRecord: CaseRecord) {
+  const engine = caseRecord.analysisMetrics?.visionResult?.engine;
+  if (engine === "onnx_vessel_unet") return "AI vessel model (U-Net)";
+  if (engine === "heuristic_research_baseline") return "Brightness baseline, not the AI";
+  return engine ?? (isSyntheticCase(caseRecord) ? "Synthetic fixture" : "Unavailable");
+}
+
 export function analysisProvenance(caseRecord: CaseRecord): Array<[string, string]> {
   const result = caseRecord.analysisMetrics?.visionResult;
   return [

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImageOff, PlugZap } from "lucide-react";
 
 /**
  * Demo-only stand-in for a missing AI mask: bright pixels above their local mean, computed in the browser.
@@ -39,17 +38,15 @@ export function DemoVesselPreview({ src }: { src: string }) {
   return (
     <div className="demo-mask">
       <canvas ref={canvas} role="img" aria-label="Demo vessel preview made with a simple brightness filter, not the AI model" />
-      <span className="demo-mask-tag">Demo preview · not AI output</span>
+      <span className="demo-mask-tag">Demo preview, not AI output</span>
     </div>
   );
 }
 
 /** Plain-language empty state for the mask frame: what happened and what to do next. */
 export function MaskEmpty({ title, reason, notConnected = false }: { title: string; reason: string; notConnected?: boolean }) {
-  const Icon = notConnected ? PlugZap : ImageOff;
   return (
     <div className="mask-empty">
-      <Icon size={30} aria-hidden="true" />
       <strong>{title}</strong>
       <span>{reason}</span>
       {notConnected ? <small>Connect the AI service (docs/HOSTING_AI_BACKEND_TH.md) or run the local demo, then upload the image again.</small> : null}
