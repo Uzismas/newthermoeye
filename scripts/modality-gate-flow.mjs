@@ -207,7 +207,7 @@ function measured(response, mode, format, gate, sha) {
   assert.equal(a.trainedModelConnected, true);
   assert.equal(a.modelVersion, `octa-vessel-unet-sha256:${sha}`);
   assert.equal(a.modelTask, "vessel_segmentation");
-  assert.equal(a.preprocessingVersion, "octa-luma-u16-v3");
+  assert.equal(a.preprocessingVersion, "octa-luma-u16-v4");
   assert.equal(a.threshold, 0.5);
   assert.equal(a.inputMode, mode);
   assert.equal(a.decodedFormat, format);

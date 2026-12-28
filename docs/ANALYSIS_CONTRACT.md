@@ -126,7 +126,9 @@ measurements are discarded.
 
 JPEG, PNG, WebP, and TIFF are accepted when their byte signature and declared
 MIME agree. Grayscale, RGB, RGBA, palette, and supported 16-bit images are
-decoded deterministically. RGB uses ITU-R 601 luma divided by 255; alpha is
+decoded deterministically. Near-gray RGB uses ITU-R 601 luma divided by 255.
+Colour scans use the brightest channel, or luma when that channel is clipped. Colour-coded maps
+(blue to red with no dark areas) are refused. Alpha is
 ignored; uint16 uses fixed division by 65535. Corrupt, multi-frame, float-mode,
 too-small, oversized, and MIME-mismatched images fail closed. Generic filenames
 are allowed. Explicit `face`, `skin`, `acne`, `portrait`, `selfie`, `person`, or

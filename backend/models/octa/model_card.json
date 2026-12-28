@@ -16,7 +16,7 @@
     "scan_logits": "[1,2]: 6 mm rather than 3 mm, not an en-face OCTA scan"
   },
   "runtime_normalization": "Pillow L, longest side reduced to 1024 px, bilinear resize to 384x384, divide by 255; contrast normalisation is inside the graph; unsigned 16-bit inputs first use fixed /65535 scaling",
-  "preprocessing_version": "octa-luma-u16-v3",
+  "preprocessing_version": "octa-luma-u16-v4",
   "model_task": "vessel_segmentation",
   "clinically_validated": false,
   "disease_classifier_available": false,
