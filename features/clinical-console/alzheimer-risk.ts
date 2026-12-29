@@ -15,7 +15,7 @@ const AGE_BASELINE: readonly (readonly [minAge: number, prevalence: number, labe
 export const RISK_AGE_GROUPS = AGE_BASELINE.map(([minAge, prevalence, label]) => ({ minAge, prevalence, label })).reverse();
 // Same constants as the backend FAZ index (backend/app/octa_pipeline.py): Alzheimer FAZ shift of 0.33 SD, p = 0.06,
 // pooled from 36 studies (Mathew et al., Alzheimers Dement (Amst) 2025). Healthy FAZ: Samara et al., Retina 2015, 70 eyes.
-const FAZ_AD_SMD = 0.33;
+export const FAZ_AD_SMD = 0.33;
 // An older meta-analysis (Frontiers in Aging Neuroscience 2022) found 0.54 but reports publication bias: upper end of the range.
 const FAZ_AD_SMD_HIGH = 0.54;
 /** The FAZ index at -3 and +3 SD, where the backend stops: the groups differ so little that no FAZ size can go beyond this. */

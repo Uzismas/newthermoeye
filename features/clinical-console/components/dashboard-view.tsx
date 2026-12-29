@@ -1,9 +1,10 @@
 import { formatPercent, getCaseClassification, getClinicalResultLabel } from "../clinical-analysis";
-import { engineLabel, isSyntheticCase } from "../analysis-presentation";
+import { engineLabel, isSyntheticCase, scanSizeLabel } from "../analysis-presentation";
 import { demoCases, demoOps, type DemoCase } from "../demo-data";
 import { buildTasks, caseStage, pct, reviewFor } from "../tasks";
 import type { CaseRecord, ReviewDecision, ReviewRecord, ViewId } from "../types";
-import { ChartCard, HBars, LegendItem, StackedBars, chartColor } from "./demo-charts";
+import { AiOverlayPanel, ScanPanel } from "./analysis-view";
+import { ChartCard, HBars, Histogram, LegendItem, StackedBars, chartColor } from "./demo-charts";
 import { DataTable, FactList, PanelHeader, SectionHeading, SummaryStrip } from "./shared";
 
 export function DashboardView({
@@ -57,7 +58,7 @@ export function DashboardView({
     { label: "Measured cases", value: String(measuredCases.length), note: "Vessel segmentation completed" },
     { label: "Mean vessel density", value: meanDensity == null ? "N/A" : formatPercent(meanDensity), note: "Across measured cases" },
     { label: "Quality pass rate", value: evaluated ? `${pct(measuredCases.length, evaluated)}%` : "N/A", note: `${blocked} of ${evaluated} blocked` },
-    { label: "Reviews waiting", value: String(waitingReview), note: "Measured, no decision yet" },
+    { label: "Reviews waiting", value: String(waitingReview), note: `No decision yet; ${rescans} ${rescans === 1 ? "rescan" : "rescans"} requested` },
   ];
 
   return (
@@ -71,19 +72,23 @@ export function DashboardView({
 
       <SummaryStrip label="Workspace summary" items={metrics} />
 
+      <div className={selectedCase.uploadedImageUrl ? "dashboard-top" : undefined}>
+      {selectedCase.uploadedImageUrl ? <SelectedScan selectedCase={selectedCase} onOpenAnalysis={() => onNavigate("analysis")} /> : null}
       <StatusDashboard
         total={total}
         measured={measuredCases.length}
         blocked={blocked}
         notEvaluated={notEvaluated}
-        waitingReview={waitingReview}
         approved={approved}
-        rescans={rescans}
+        densities={demo ? demoCases.slice(0, demoOps.measured).map((c) => c.vesselDensity) : densities}
+        beside={Boolean(selectedCase.uploadedImageUrl)}
         cases={cases}
         eyes={demo ? demoOps.eyes : undefined}
         demo={demo}
       />
+      </div>
 
+      <div className="dashboard-work">
       <section className="panel">
         <PanelHeader title="Recent Analyses" badge={`${recent.length + simulatedRows.length} of ${total}`} />
         <CaseTable cases={recent} simulated={simulatedRows} selectedCaseId={selectedCase.id} onCaseSelect={onCaseSelect} />
@@ -101,6 +106,7 @@ export function DashboardView({
             onOpenAnalysis={() => onNavigate("analysis")}
             onPreviewReport={onPreviewReport}
           />
+      </div>
     </section>
   );
 }
@@ -110,9 +116,9 @@ function StatusDashboard({
   measured,
   blocked,
   notEvaluated,
-  waitingReview,
   approved,
-  rescans,
+  densities,
+  beside,
   cases,
   eyes: eyesOverride,
   demo = false,
@@ -123,9 +129,10 @@ function StatusDashboard({
   measured: number;
   blocked: number;
   notEvaluated: number;
-  waitingReview: number;
   approved: number;
-  rescans: number;
+  densities: number[];
+  /** True when the selected scan takes the left third, so the density chart gets its own row. */
+  beside: boolean;
   cases: CaseRecord[];
 }) {
   const pipeline: Array<[string, number]> = [
@@ -147,12 +154,6 @@ function StatusDashboard({
     .filter((row) => row.n > 0);
   const blockRate = (row: { measured: number; blocked: number }) => row.blocked / Math.max(row.measured + row.blocked, 1);
   const mostBlocked = eyes.reduce((worst, row) => blockRate(row) > blockRate(worst) ? row : worst, { eye: "", measured: 0, blocked: 0 });
-  const queue: Array<[string, number]> = [
-    ["Quality passed", pct(measured, measured + blocked)],
-    ["Review pending", pct(waitingReview, Math.max(measured, 1))],
-    ["Reports approved", pct(approved, Math.max(measured, 1))],
-    ["Rescan requested", pct(rescans, Math.max(total, 1))],
-  ];
 
   return (
     <section className="panel">
@@ -169,8 +170,8 @@ function StatusDashboard({
             { n: Math.max(0, r.n - r.measured - r.blocked), color: "#b9c3cc", title: "Not evaluated" },
           ] }))} />
         </ChartCard>
-        <ChartCard title="Queue status" takeaway="Share of cases at each gate.">
-          <HBars label="Current queue status" unit="%" max={100} rows={queue} />
+        <ChartCard wide={beside} title="Vessel density" takeaway={densities.length ? "Number of measured cases at each density." : "No scan has been measured yet."}>
+          <Histogram values={densities} unit="%" label="Vessel density of measured cases" />
         </ChartCard>
       </div>
       {notEvaluated > 0 && !demo ? (
@@ -178,6 +179,26 @@ function StatusDashboard({
           {notEvaluated} synthetic reference {notEvaluated === 1 ? "case is" : "cases are"} listed for the workflow demo and not yet analysed.
         </p>
       ) : null}
+    </section>
+  );
+}
+
+/** The scan itself first: the AI drawing when there is one, otherwise the source picture. */
+function SelectedScan({ selectedCase, onOpenAnalysis }: { selectedCase: CaseRecord; onOpenAnalysis: () => void }) {
+  const metrics = selectedCase.analysisMetrics, result = metrics?.visionResult;
+  const measured = caseStage(selectedCase) === "measured", src = selectedCase.uploadedImageUrl, mask = result?.segmentationMaskDataUrl;
+  const faz = measured ? result?.fazAreaMm2 : null, index = measured ? result?.alzheimerFazIndex : null;
+  return (
+    <section className="panel scan-dark" aria-labelledby="selected-scan-title">
+      <div className="panel-header"><h2 id="selected-scan-title">Selected scan</h2><span className="badge">{isSyntheticCase(selectedCase) ? "Synthetic image" : scanSizeLabel(result)}</span></div>
+      {measured && src && mask ? <AiOverlayPanel src={src} mask={mask} outline={faz != null ? result?.fazOutlinePath : null} caseId={selectedCase.id} />
+        : <ScanPanel title="Source image" src={src} alt={`Source scan for ${selectedCase.id}`} />}
+      <dl className="scan-figures">
+        <div><dt>Vessel density</dt><dd>{measured && metrics?.vesselDensity != null ? formatPercent(metrics.vesselDensity) : "N/A"}</dd></div>
+        <div><dt>FAZ area</dt><dd>{faz != null ? <>{faz.toFixed(3)} <small>mm²</small></> : "N/A"}</dd></div>
+        <div><dt>FAZ index</dt><dd>{index != null ? <>{index.toFixed(2)} <small>of 1</small></> : "N/A"}</dd></div>
+      </dl>
+      <button className="ghost-button" type="button" onClick={onOpenAnalysis}>{measured ? "Open full analysis" : "Open case"}</button>
     </section>
   );
 }
@@ -199,11 +220,14 @@ function CaseTable({
           <tr className={selectedCaseId === caseRecord.id ? "mine" : undefined} key={caseRecord.id}>
             <td>
               <button
-                className="case-select-button"
+                className={caseRecord.uploadedImageUrl ? "case-select-button with-thumb" : "case-select-button"}
                 type="button"
                 onClick={() => onCaseSelect(caseRecord.id)}
                 aria-pressed={selectedCaseId === caseRecord.id}
               >
+                {/* Local object URL or private image route: no image optimisation. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {caseRecord.uploadedImageUrl ? <img src={caseRecord.uploadedImageUrl} alt="" /> : null}
                 <strong>{caseRecord.id}</strong>
                 <small>
                   {isSyntheticCase(caseRecord) ? "Synthetic, " : ""}{caseRecord.scanType} {caseRecord.eye}
@@ -255,7 +279,6 @@ function ActiveCasePanel({
       <FactList rows={[
         ["Case code", selectedCase.id],
         ["Patient context", selectedCase.context],
-        ["Vessel density", selectedCase.analysisMetrics?.vesselDensity != null ? formatPercent(selectedCase.analysisMetrics.vesselDensity) : "N/A"],
         ["Measured by", engineLabel(selectedCase)],
         ["Decision", selectedReview.decision],
         ["Follow-up", selectedReview.followUpWindow],
