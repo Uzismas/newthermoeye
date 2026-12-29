@@ -105,6 +105,17 @@ assert.match(dashboard, /No scan has been blocked/);
 assert.doesNotMatch(dashboard, /blocked most often|not_evaluated/);
 const blockedLeft = normalizeCaseRecord({ ...measured, id: "TE-TEST-2", eye: "OS", analysisMetrics: metricsFromAnalysis(normalizeAnalysis({ ...result, analysisStatus: "quality_blocked", qualityStatus: "blocked" })) });
 assert.match(render(DashboardView, { cases: [measured, blockedLeft], reviews: {}, selectedCase: measured, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} }), /OS scans are blocked most often \(1 of 1\)/);
+// Every measured case lands in exactly one density column, also on the edges and with a single case.
+const { binCounts } = require(base + "components/demo-charts.tsx");
+for (const values of [[], [7.22], [0, 1.99, 2, 16, 27.4]]) assert.equal(binCounts(values).reduce((sum, bin) => sum + bin.n, 0), values.length);
+assert.deepEqual(binCounts([7.22]).filter((bin) => bin.n), [{ from: 6, n: 1 }]);
+assert.match(dashboard, /16 to 18%: 1/);
+// The scan leads the dashboard with its real numbers; without a picture there is no empty frame.
+const dashboardFor = (item) => render(DashboardView, { cases: [item], reviews: {}, selectedCase: item, selectedReview: review, reviewer: "Test", onCaseSelect() {}, onNavigate() {}, onReviewSubmit() {}, onPreviewReport() {} });
+assert.match(dashboardFor(indexed), /Selected scan[^]*0\.285[^]*0\.50/);
+assert.doesNotMatch(dashboardFor({ ...indexed, uploadedImageUrl: undefined }), /Selected scan|No source image/);
+// The FAZ chart shows this scan's measured area and says where its curves come from.
+assert.match(render(AnalysisView, { selectedCase: indexed }), /This scan: ?(<!-- -->)?0\.285[^]*Bell curves drawn from published averages/);
 for (const html of [render(InsightsView, {}), render(GovernanceView, { auditEvents: [] })]) {
   assert.match(html, /N\/A/);
   assert.doesNotMatch(html, /28,541|0\.82|0\.47|0\.85|3,214|11\.3%/);

@@ -8,6 +8,7 @@ import { simulatedMetrics } from "../demo-data";
 import { DemoVesselPreview, MaskEmpty } from "./analysis-media";
 import { AlzheimerRiskPercentCard, MetricRows, RiskAssessmentCard, type MetricRow } from "./analysis-risk";
 import { estimateAlzheimerRisk, FAZ_REFERENCE } from "../alzheimer-risk";
+import { FazCurves } from "./demo-charts";
 import { FactList, PanelHeader, SectionHeading } from "./shared";
 
 export function AnalysisView({ selectedCase, actionState, activeAction, onAction, demo = false, isApproved = false, isPdfBusy = false, onDownloadPdf, onOpenReport }: {
@@ -37,7 +38,6 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
   const tooWide = measured && result?.scanSizeSource === "too_wide";
   const fazIndex = measured ? result?.alzheimerFazIndex ?? null : null;
   const rows: MetricRow[] = [
-    ...(faz != null ? [{ label: "FAZ area (foveal avascular zone)", value: Math.min(100, (faz / 0.6) * 100), display: `${faz.toFixed(3)} mm²`, watch: faz > FAZ_REFERENCE.mean + FAZ_REFERENCE.sd }] : []),
     { label: "Vessel density proxy", value: num(metrics?.vesselDensity, simulated?.vesselDensity), display: fmt(metrics?.vesselDensity, num(metrics?.vesselDensity, simulated?.vesselDensity)) },
     ...(measured && result?.fineVesselDensity != null ? [{ label: "Density incl. fine capillaries", value: result.fineVesselDensity, display: formatPercent(result.fineVesselDensity) }] : []),
     { label: "Central non-vessel fraction (research proxy)", value: num(metrics?.fazRiskProxy, simulated?.faz), display: fmt(metrics?.fazRiskProxy, num(metrics?.fazRiskProxy, simulated?.faz)) },
@@ -52,27 +52,14 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
       <SectionHeading id="analysis-title" title="Analysis Result" note={`Scan ID: ${selectedCase.id}`} />
       <div className="export-bar" role="group" aria-label="Export this analysis">
         <div>
-          <strong>Export this result</strong>
+          <strong>{isSyntheticCase(selectedCase) ? "Synthetic demonstration / research only" : "Research measurements only"}</strong>
+          <span role="status">{fazIndex != null ? "The Alzheimer index is computed from the measured FAZ with published group averages. It is not a validated classifier or a diagnosis." : "No validated disease classifier is connected. Disease risk and confidence are unavailable."}</span>
           <span>{canRelease ? (isApproved ? "Approved. The research report is ready." : demo ? "Demo: one click records the approval and downloads the PDF." : "A reviewer must approve before the PDF is released.") : "Reports and DICOM need a measured image. Upload an OCTA scan to enable them."}</span>
         </div>
         <button className="primary-button" type="button" disabled={!canRelease || isPdfBusy} onClick={isApproved || demo ? onDownloadPdf : onOpenReport}>{pdfLabel}</button>
         <button className="ghost-button" type="button" disabled={!canRelease || !onAction || activeAction === "export_dicom"} onClick={() => onAction?.("export_dicom")}>{activeAction === "export_dicom" ? "Preparing DICOM..." : "Export DICOM (.dcm)"}</button>
       </div>
-      <div className="analysis-mode-banner" role="status">
-        <strong>{isSyntheticCase(selectedCase) ? "Synthetic demonstration / research only" : "Research measurements only"}</strong>
-        <span>{fazIndex != null ? "The Alzheimer index is computed from the measured FAZ with published group averages. It is not a validated classifier or a diagnosis." : "No validated disease classifier is connected. Disease risk and confidence are unavailable."}</span>
-      </div>
       <div className="analysis-hero-grid">
-        <section className="panel patient-overview">
-          <PanelHeader title="Case Overview" />
-          <FactList rows={[
-            ["Age and sex", `${selectedCase.age}, ${selectedCase.sex === "F" ? "female" : "male"}`],
-            ["Scan type", `${selectedCase.scanType} ${selectedCase.eye}`],
-            ...(faz != null || tooWide ? [["Scan size", scanSizeLabel(result)] as const] : []),
-            ["Source file", selectedCase.uploadedFileName ?? "Synthetic fixture"],
-            ...(isSyntheticCase(selectedCase) ? [["Context", selectedCase.context] as const] : []),
-          ]} />
-        </section>
         {fazIndex != null && faz != null ? (
           <RiskAssessmentCard mode="literature" score={fazIndex} signals={[
             { label: "FAZ area", value: `${faz.toFixed(3)} mm²` },
@@ -95,8 +82,31 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           </div>
           </section>
         )}
-        <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} />
+        <section className="panel scan-dark octa-analysis">
+          <PanelHeader title="Image and Segmentation" badge={isSyntheticCase(selectedCase) ? "Synthetic image" : "Uploaded image"} />
+          <div className="analysis-grid">
+            <ScanPanel title="Source image" src={selectedCase.uploadedImageUrl} alt={`Source scan for ${selectedCase.id}`} />
+            <ScanPanel title="Vessel segmentation mask" src={mask} alt={`Returned vessel segmentation mask for ${selectedCase.id}`}
+              empty={demo && selectedCase.uploadedImageUrl ? <DemoVesselPreview src={selectedCase.uploadedImageUrl} />
+                : <MaskEmpty notConnected={result?.analysisStatus === "unavailable"}
+                    title={result?.analysisStatus === "unavailable" ? "AI service not connected" : result?.analysisStatus?.endsWith("blocked") ? "Image was not analysed" : "No vessel map yet"}
+                    reason={result?.failureReason ?? "This case has no AI result attached."} />} />
+            {mask && selectedCase.uploadedImageUrl ? <AiOverlayPanel src={selectedCase.uploadedImageUrl} mask={mask} outline={faz != null ? result?.fazOutlinePath : null} caseId={selectedCase.id} /> : null}
+            {faz != null && result?.fazOutlinePath && selectedCase.uploadedImageUrl ? <FazOverlayPanel src={selectedCase.uploadedImageUrl} outline={result.fazOutlinePath} areaMm2={faz} scanMm={result.scanSizeMm ?? 3} caseId={selectedCase.id} /> : null}
+          </div>
+          <FactList rows={[
+            ["Age and sex", `${selectedCase.age}, ${selectedCase.sex === "F" ? "female" : "male"}`],
+            ["Scan type", `${selectedCase.scanType} ${selectedCase.eye}`],
+            ...(faz != null || tooWide ? [["Scan size", scanSizeLabel(result)] as const] : []),
+            ["Source file", selectedCase.uploadedFileName ?? "Synthetic fixture"],
+            ...(isSyntheticCase(selectedCase) ? [["Context", selectedCase.context] as const] : []),
+          ]} />
+          <p>{mask ? "The vessel mask was returned by the AI segmentation model. Vessels alone do not show Alzheimer's disease, MCI, or any other diagnosis." : demo && selectedCase.uploadedImageUrl ? "Demo preview: a simple brightness filter stands in because the AI did not run for this image. It is not the AI result." : "The AI did not produce a vessel mask for this case."}</p>
+        </section>
       </div>
+      <MetricRows rows={rows} simulated={Boolean(simulated && !measured)} chart={faz == null ? null : (
+        <FazCurves title="FAZ area against published averages" takeaway="The two curves overlap by about 87%, so one FAZ size says little about one person." scans={[{ name: "This scan", faz }]} />
+      )} />
       {faz != null && result?.alzheimerFazZ != null ? (
         <AlzheimerRiskPercentCard estimate={estimateAlzheimerRisk(selectedCase.age, result.alzheimerFazZ)} age={selectedCase.age} fazAreaMm2={faz} fazZ={result.alzheimerFazZ} />
       ) : null}
@@ -106,20 +116,6 @@ export function AnalysisView({ selectedCase, actionState, activeAction, onAction
           {classification.evidence.map((item) => <p key={item}>{item}</p>)}
         </section>
       ) : null}
-      <section className="panel octa-analysis">
-        <PanelHeader title="Image and Segmentation" badge={isSyntheticCase(selectedCase) ? "Synthetic image" : "Uploaded image"} />
-        <div className="analysis-grid">
-          <ScanPanel title="Source image" src={selectedCase.uploadedImageUrl} alt={`Source scan for ${selectedCase.id}`} />
-          <ScanPanel title="Vessel segmentation mask" src={mask} alt={`Returned vessel segmentation mask for ${selectedCase.id}`}
-            empty={demo && selectedCase.uploadedImageUrl ? <DemoVesselPreview src={selectedCase.uploadedImageUrl} />
-              : <MaskEmpty notConnected={result?.analysisStatus === "unavailable"}
-                  title={result?.analysisStatus === "unavailable" ? "AI service not connected" : result?.analysisStatus?.endsWith("blocked") ? "Image was not analysed" : "No vessel map yet"}
-                  reason={result?.failureReason ?? "This case has no AI result attached."} />} />
-          {mask && selectedCase.uploadedImageUrl ? <AiOverlayPanel src={selectedCase.uploadedImageUrl} mask={mask} outline={faz != null ? result?.fazOutlinePath : null} caseId={selectedCase.id} /> : null}
-          {faz != null && result?.fazOutlinePath && selectedCase.uploadedImageUrl ? <FazOverlayPanel src={selectedCase.uploadedImageUrl} outline={result.fazOutlinePath} areaMm2={faz} scanMm={result.scanSizeMm ?? 3} caseId={selectedCase.id} /> : null}
-        </div>
-        <p>{mask ? "The vessel mask was returned by the AI segmentation model. Vessels alone do not show Alzheimer's disease, MCI, or any other diagnosis." : demo && selectedCase.uploadedImageUrl ? "Demo preview: a simple brightness filter stands in because the AI did not run for this image. It is not the AI result." : "The AI did not produce a vessel mask for this case."}</p>
-      </section>
       <div className="analysis-footer-grid">
         <section className="panel compact-panel">
           <PanelHeader title="Analysis Provenance" />
@@ -171,7 +167,7 @@ function FazOverlayPanel({ src, outline, areaMm2, scanMm, caseId }: { src: strin
 }
 
 /** Everything the AI found, drawn on the scan itself: vessels tinted through the returned mask, FAZ as an outline. */
-function AiOverlayPanel({ src, mask, outline, caseId }: { src: string; mask: string; outline?: string | null; caseId: string }) {
+export function AiOverlayPanel({ src, mask, outline, caseId }: { src: string; mask: string; outline?: string | null; caseId: string }) {
   const id = useId();
   return <figure className="scan-panel"><div className="scan-title"><h3>AI result on the scan</h3></div><div className="retina-scan uploaded-scan-frame">
     <svg className="faz-overlay" viewBox="0 0 1000 1000" role="img" aria-label={`Vessels${outline ? " and FAZ" : ""} found by the AI, drawn over the source scan for ${caseId}`}>
@@ -183,7 +179,7 @@ function AiOverlayPanel({ src, mask, outline, caseId }: { src: string; mask: str
   </div><figcaption className="faz-legend"><span><i className="cyan" />Vessels</span>{outline ? <span><i className="red" />FAZ boundary</span> : null}</figcaption></figure>;
 }
 
-function ScanPanel({ title, src, alt, empty }: { title: string; src?: string; alt: string; empty?: React.ReactNode }) {
+export function ScanPanel({ title, src, alt, empty }: { title: string; src?: string; alt: string; empty?: React.ReactNode }) {
   return <figure className="scan-panel"><div className="scan-title"><h3>{title}</h3></div><div className="retina-scan uploaded-scan-frame">
     {src ? (
       // The source may be a local object URL or a returned data URL.

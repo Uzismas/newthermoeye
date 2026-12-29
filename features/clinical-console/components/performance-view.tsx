@@ -1,5 +1,5 @@
 import { BENCHMARK as B, REPEAT_RUNS } from "../model-evaluation";
-import { ChartCard, ConfusionMatrix, HBars, RocChart } from "./demo-charts";
+import { AgreementPlot, ChartCard, ConfusionMatrix, DotRows, HBars, LegendItem, RocChart, chartColor } from "./demo-charts";
 import { DataTable, FactList, PanelHeader, SectionHeading, SummaryStrip } from "./shared";
 
 const PERF_TABS = [
@@ -17,7 +17,9 @@ const total = (rows: { images: number }[]) => rows.reduce((n, r) => n + r.images
 /** Mean weighted by number of images. */
 const average = <R extends { images: number }>(rows: R[], value: (r: R) => number) => rows.reduce((n, r) => n + value(r) * r.images, 0) / total(rows);
 const fazType = (id: string) => id === "ROSE" ? "ROSE-O 3mm superficial" : id;
-const beforeAfter = (rows: { dataset: string; oldDice: number; dice: number }[], name: (id: string) => string) => rows.flatMap((r) => [[name(r.dataset), r.dice] as const, ["previous model", r.oldDice, "mute"] as const]);
+// How well two clinicians agree with each other when they draw the FAZ, by scan type.
+const clinicians = (id: string) => id.includes("deep") ? 0.8 : id.includes("6mm") ? 0.83 : 0.91;
+const DICE_AXIS = { lo: 0.5, hi: 1, ticks: [0.5, 0.6, 0.7, 0.8, 0.9, 1], fmt: (v: number) => v.toFixed(Number.isInteger(v * 10) ? 1 : 3) };
 
 const Measured = () => <p className="panel-footnote">Measured on the {ROSE_IMAGES} held-out ROSE-O test images (never used in training) with the same code the upload uses. Expert labels: ROSE-O vessel and FAZ annotations. Vessels here include fine capillaries.</p>;
 
@@ -44,8 +46,8 @@ function Body({ subview }: { subview: string }) {
         { label: "Index band agrees", value: `${f.bandAgree} / ${ROSE_IMAGES}`, note: "AI FAZ vs expert FAZ band" },
       ]} />
       <div className="ec-grid">
-        <ChartCard title="FAZ area per ROSE-O image (mm²)" takeaway={`Mean difference ${f.maeMm2} mm².`}>
-          <HBars max={0.5} digits={3} label="AI and expert FAZ area per image" rows={E.perImage.flatMap((r) => [[`${r.id} AI`, r.faz] as const, [`${r.id} expert`, r.expertFaz, "mute"] as const])} />
+        <ChartCard title="AI against expert FAZ area" takeaway={`One dot per ROSE-O image. On the dashed line both agree; mean difference ${f.maeMm2} mm².`}>
+          <AgreementPlot lo={0.1} hi={0.5} ticks={[0.1, 0.2, 0.3, 0.4, 0.5]} label="AI and expert FAZ area per image" points={E.perImage.map((r) => ({ name: `test_${r.id}`, ai: r.faz, expert: r.expertFaz }))} />
         </ChartCard>
       </div>
       <FazTable />
@@ -104,8 +106,8 @@ function Body({ subview }: { subview: string }) {
         { label: "Scan size detected", value: pct(B.scanSize.correct / B.scanSize.images), note: `3 or 6 mm, ${B.scanSize.correct} of ${B.scanSize.images} images` },
       ]} />
       <div className="ec-grid">
-        <ChartCard title="Vessel Dice by dataset" takeaway="1.0 = identical to the expert drawing. Grey: previous model on the same images."><HBars max={1} digits={3} label="Vessel Dice by dataset, new and previous model" rows={beforeAfter(B.vessel, dataset)} /></ChartCard>
-        <ChartCard title="FAZ Dice by scan type" takeaway="For scale: two clinicians agree with each other at 0.91 on 3 mm superficial scans, 0.83 on 6 mm superficial and 0.80 on deep ones."><HBars max={1} digits={3} label="FAZ Dice by scan type, new and previous method" rows={beforeAfter(B.faz, fazType)} /></ChartCard>
+        <ChartCard title="Vessel Dice by dataset" takeaway="1.0 means identical to the expert drawing. Further right is better." legend={<ModelLegend />}><DotRows {...DICE_AXIS} label="Vessel Dice by dataset, previous to new model" rows={B.vessel.map((r) => ({ name: dataset(r.dataset), from: r.oldDice, to: r.dice }))} /></ChartCard>
+        <ChartCard title="FAZ Dice by scan type" takeaway="Amber line: how well two clinicians agree with each other (0.91, 0.83 or 0.80 by scan type)." legend={<><ModelLegend /><LegendItem color={chartColor.amber} label="Two clinicians" /></>}><DotRows {...DICE_AXIS} label="FAZ Dice by scan type, previous to new method" rows={B.faz.map((r) => ({ name: fazType(r.dataset), from: r.oldDice, to: r.dice, mark: clinicians(fazType(r.dataset)) }))} /></ChartCard>
       </div>
       <h3>Vessels by dataset</h3>
       <DataTable caption="Vessel results by dataset" head={["Dataset", "Images", "Dice", "Previous", "Sensitivity", "Precision", "Density error", "Previous error"]}>
@@ -125,6 +127,8 @@ function Body({ subview }: { subview: string }) {
     </section>
   </>;
 }
+
+const ModelLegend = () => <><span><i className="dot open" />Previous model</span><span><i className="dot" />Current model</span></>;
 
 function FazTable() {
   return <><h3>FAZ by scan type</h3>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { DataTable, PanelHeader } from "./shared";
 
 import { band, bandColor, bandName, BANDS, compareRisk, fazText, FAZ_INDEX_RANGE, FAZ_REFERENCE, estimateAlzheimerRisk, percentText as pct, RISK_AGE_GROUPS, type AlzheimerRiskEstimate, type Level } from "../alzheimer-risk";
@@ -120,9 +121,9 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
             <div><span>This scan (age + FAZ)</span><i><b style={{ width: `${(risk / scale) * 100}%`, background: bandColor[level] }} /></i><strong>{pct(risk)}</strong></div>
           </div>
           <p>Published evidence allows {pct(range[0])} to {pct(range[1])}. Not validated on patients with known diagnoses.</p>
+          <AgeComparison age={age} fazZ={fazZ} />
         </div>
       </div>
-      <AgeComparison age={age} fazZ={fazZ} />
       <details className="prov-more"><summary>How this estimate is calculated</summary>
         <ol className="ad-risk-steps">
           <li><span>1. Age {age}</span><strong>baseline {pct(baseline)}</strong></li>
@@ -138,10 +139,12 @@ export function AlzheimerRiskPercentCard({ estimate, age, fazAreaMm2, fazZ }: { 
 export type MetricRow ={ label: string; display: string; value: number | null; watch?: boolean };
 
 /** Metric rows: label, value, and a bar so the magnitude reads at a glance. Bars are decoration; the value is the text. */
-export function MetricRows({ rows, simulated }: { rows: MetricRow[]; simulated: boolean }) {
+export function MetricRows({ rows, simulated, chart }: { rows: MetricRow[]; simulated: boolean; chart?: ReactNode }) {
   return (
     <section className="panel key-metrics rm-card">
       <PanelHeader title="Research Metrics" badge={simulated ? "Simulated" : undefined} warning />
+      <div className={chart ? "rm-body" : "rm-wide"}>
+      {chart}
       <ul className="rm-list">
         {rows.map((row) => (
           <li key={row.label}>
@@ -150,6 +153,7 @@ export function MetricRows({ rows, simulated }: { rows: MetricRow[]; simulated: 
           </li>
         ))}
       </ul>
+      </div>
       <p className="rm-note">Proxies are image measurements without disease thresholds or calibrated clinical interpretation.</p>
     </section>
   );
